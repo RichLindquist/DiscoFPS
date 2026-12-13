@@ -1,0 +1,2646 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DISCO FPS - 6 WORLDS - DANCE // SURREAL MULTIVERSE ARENA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" crossorigin="anonymous"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;family=Orbitron:wght@700;800;900&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a120b;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+    .font-orbitron { font-family: 'Orbitron', sans-serif; }
+    .hidden { display: none !important; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .z-20 { z-index: 20; }
+    .z-30 { z-index: 30; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+    .pointer-events-none { pointer-events: none; }
+    .pointer-events-auto { pointer-events: auto; }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(12, 10, 9, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    #helpModal, #shareModal, #venmoModal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(12, 10, 9, 0.88);
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #helpModal:not(.hidden), #shareModal:not(.hidden), #venmoModal:not(.hidden) {
+      display: flex;
+    }
+    .ut-hud-box {
+      background: linear-gradient(135deg, rgba(24, 16, 12, 0.90) 0%, rgba(42, 24, 14, 0.84) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.22), inset 0 0 12px rgba(251, 191, 36, 0.12);
+    }
+    button, input { pointer-events: auto; }
+    @keyframes announcePop {
+      0% { transform: translate(-50%, -25px) scale(0.65); opacity: 0; }
+      18% { transform: translate(-50%, 0) scale(1.12); opacity: 1; }
+      82% { transform: translate(-50%, 0) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -18px) scale(0.92); opacity: 0; }
+    }
+    .announcer-active {
+      animation: announcePop 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes damagePulse {
+      0% { opacity: 0.55; }
+      100% { opacity: 0; }
+    }
+    .damage-flash {
+      animation: damagePulse 0.35s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Damage / Combo Screen Vignette -->
+  <div id="screenFlash" class="fixed inset-0 pointer-events-none opacity-0 z-20 bg-radial from-transparent via-amber-500/20 to-amber-500/60"></div>
+
+  <!-- Central Crosshair -->
+  <div id="crosshair" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20 flex items-center justify-center">
+    <div class="w-7 h-7 rounded-full border-2 border-amber-300/90 flex items-center justify-center shadow-[0_0_12px_#fbbf24]">
+      <div class="w-1.5 h-1.5 rounded-full bg-orange-400"></div>
+    </div>
+  </div>
+
+  <!-- UT Announcer Banner -->
+  <div id="announcerBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none text-center px-4">
+    <div id="announcerText" class="font-orbitron font-black text-3xl sm:text-5xl tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 drop-shadow-[0_0_24px_rgba(244,114,182,0.9)]">
+      FIRST BLOOD, DARLING!
+    </div>
+    <div id="announcerSub" class="font-orbitron text-xs sm:text-sm tracking-[0.3em] text-pink-200 mt-1">
+      OH HONEY, THAT OUTFIT WAS A CRIME!
+    </div>
+  </div>
+
+  <!-- TOP HUD BAR -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Match Score & Geometry Telemetry -->
+    <div class="ut-hud-box rounded-xl px-4 py-2.5 flex items-center gap-4">
+      <div>
+        <div class="text-[10px] font-orbitron text-amber-300 tracking-wider">FRAGS TO RIFT</div>
+        <div class="font-orbitron font-black text-xl sm:text-2xl text-white">
+          <span id="hudFrags" class="text-amber-400">0</span> <span class="text-slate-400 text-base">/ 15</span>
+        </div>
+      </div>
+      <div class="h-8 w-px bg-amber-500/30"></div>
+      <div>
+        <div class="text-[10px] font-orbitron text-orange-300 tracking-wider">STREAK</div>
+        <div id="hudStreak" class="font-orbitron font-black text-xl text-orange-400">0</div>
+      </div>
+      <div class="h-8 w-px bg-amber-500/30 hidden sm:block"></div>
+      <div class="hidden sm:block">
+        <div class="text-[10px] font-orbitron text-emerald-300 tracking-wider">ARENA WORLD</div>
+        <div id="hudArenaLabel" class="font-orbitron font-black text-sm text-emerald-400">1970s RETRO KITCHEN</div>
+      </div>
+      <div class="h-8 w-px bg-amber-500/30 hidden md:block"></div>
+      <div class="hidden md:block">
+        <div class="text-[10px] font-orbitron text-cyan-300 tracking-wider">POLY ENGINE</div>
+        <div id="hudPolyCount" class="font-orbitron font-black text-sm text-cyan-300">786 TRIS // 120 FPS</div>
+      </div>
+      <div class="h-8 w-px bg-amber-500/30 hidden lg:block"></div>
+      <div class="hidden lg:block">
+        <div class="text-[10px] font-orbitron text-pink-300 tracking-wider">NETCODE</div>
+        <div id="hudNetStatus" class="font-orbitron font-black text-sm text-pink-300">SOLO // LOCAL</div>
+      </div>
+    </div>
+
+    <!-- Killfeed, Track Switcher & Help -->
+    <div class="flex flex-col items-end gap-1.5">
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btnTrackNext" type="button" class="ut-hud-box px-3 py-1.5 rounded-lg font-orbitron text-[11px] font-bold text-amber-300 hover:text-white transition">
+          🎵 TRACK: MAKE LUV (ROOM 5) [M]
+        </button>
+        <button id="btnMusicToggle" type="button" class="ut-hud-box px-2.5 py-1.5 rounded-lg font-orbitron text-[11px] font-bold text-emerald-300 hover:text-white transition">
+          🔊 BGM: ON
+        </button>
+        <button id="btnHudHelp" type="button" class="ut-hud-box px-2.5 py-1.5 rounded-lg font-orbitron text-[11px] font-bold text-cyan-300 hover:text-white transition">
+          📖 HELP [H]
+        </button>
+      </div>
+      <div id="killfeed" class="flex flex-col items-end gap-1 max-w-xs sm:max-w-sm"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM HUD BAR (Vitals + Weapon Dock + Xbox Status) -->
+  <div class="fixed bottom-3 left-3 right-3 z-20 flex flex-wrap items-end justify-between gap-3 pointer-events-none">
+    <!-- Health & Shield -->
+    <div class="ut-hud-box rounded-xl px-4 py-3 flex items-center gap-5">
+      <div>
+        <div class="text-[10px] font-orbitron text-rose-300 tracking-wider">HEALTH</div>
+        <div id="hudHealth" class="font-orbitron font-black text-2xl sm:text-3xl text-white">100</div>
+      </div>
+      <div class="h-9 w-px bg-amber-500/30"></div>
+      <div>
+        <div class="text-[10px] font-orbitron text-amber-300 tracking-wider">SHIELD BELT</div>
+        <div id="hudShield" class="font-orbitron font-black text-2xl sm:text-3xl text-amber-300">50</div>
+      </div>
+      <div class="h-9 w-px bg-amber-500/30"></div>
+      <div>
+        <div class="text-[10px] font-orbitron text-emerald-300 tracking-wider">THRUSTER</div>
+        <div id="hudDash" class="font-orbitron font-bold text-sm text-emerald-300">READY</div>
+      </div>
+    </div>
+
+    <!-- UT Weapon Selector Dock -->
+    <div class="ut-hud-box rounded-xl p-2 flex items-center gap-2 pointer-events-auto">
+      <button type="button" id="weap0" class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/80 text-left transition">
+        <div class="font-orbitron font-bold text-xs text-amber-200">[1] SHOCK RIFLE</div>
+        <div class="text-[10px] text-slate-200">LMB Beam + RMB Orb Combo</div>
+      </button>
+      <button type="button" id="weap1" class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/80 text-left transition">
+        <div class="font-orbitron font-bold text-xs text-orange-300">[2] FLAK CANNON</div>
+        <div class="text-[10px] text-slate-300">8x Bouncing Shrapnel</div>
+      </button>
+      <button type="button" id="weap2" class="px-3 py-2 rounded-lg border border-amber-400 bg-amber-500/25 text-left transition">
+        <div class="font-orbitron font-bold text-xs text-rose-300">[3] REDEEMER</div>
+        <div class="text-[10px] text-slate-300">Disco Thermonuclear</div>
+      </button>
+      <button type="button" id="weapMelee" class="px-3 py-2 rounded-lg border border-emerald-400/70 bg-emerald-500/20 text-left transition">
+        <div class="font-orbitron font-bold text-xs text-emerald-300">[E / X] BLADE SLASH</div>
+        <div class="text-[10px] text-emerald-100">85 DMG + Knockback</div>
+      </button>
+    </div>
+
+    <!-- Xbox Controller & Rift Status -->
+    <div class="ut-hud-box rounded-xl px-4 py-2.5 text-right space-y-1">
+      <div id="gamepadHudStatus" class="text-[11px] font-orbitron text-slate-300">
+        🎮 XBOX PAD: PRESS ANY BUTTON
+      </div>
+      <div id="hudObjective" class="text-xs text-amber-200 font-semibold">
+        Frag 15 Challengers to open the Escape Rift!
+      </div>
+    </div>
+  </div>
+
+  <!-- START / PAUSE OVERLAY -->
+  <div id="startOverlay" class="fixed inset-0 z-40 bg-stone-950/85 flex items-center justify-center p-4 overflow-y-auto">
+    <!-- Top Left Help Button -->
+    <button id="btnStartHelp" type="button" class="fixed top-4 left-4 z-50 ut-hud-box px-3 py-1.5 rounded-xl border border-cyan-400/70 bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+      <span>📖 HELP &amp; CONTROLS</span>
+    </button>
+
+    <!-- Top Right Support the Developer (Venmo @CouponDancer) Button -->
+    <button id="btnSupportDev" type="button" class="fixed top-4 right-4 z-50 ut-hud-box px-3 py-1.5 rounded-xl border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+      <span>💙 SUPPORT DEV</span>
+      <span class="text-white">@CouponDancer</span>
+    </button>
+
+    <div class="ut-hud-box max-w-3xl w-full rounded-3xl p-6 sm:p-8 border-2 border-amber-400 text-center my-auto relative z-40">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 font-orbitron text-xs tracking-[0.25em] text-amber-300 mb-2">
+        MULTI-ARENA EDITION // 6 WORLDS + 6 GROOVE TRACKS
+      </div>
+      <h1 class="font-orbitron font-black text-2xl sm:text-4xl text-white tracking-wider mb-1 drop-shadow-[0_0_24px_rgba(245,158,11,0.6)]">
+        DISCO FPS - 6 WORLDS - DANCE
+      </h1>
+      <div class="font-orbitron font-bold text-base sm:text-xl text-amber-400 tracking-[0.22em] mb-4">
+        SURREAL MULTIVERSE ARENA
+      </div>
+
+      <!-- 3 SELECTABLE ARENA MAPS -->
+      <div class="text-left mb-1.5 font-orbitron text-xs tracking-wider text-amber-300">
+        1. SELECT ARENA MAP:
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3.5 text-left">
+        <button type="button" id="mapBtn-kitchen" class="map-card p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/20 hover:bg-amber-500/30 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-amber-300 mb-0.5">🍳 1. 70s RETRO KITCHEN</div>
+          <div class="text-[11px] text-slate-200 leading-snug">Avocado fridge, Formica island &amp; rotary phone.</div>
+        </button>
+        <button type="button" id="mapBtn-chess" class="map-card p-3 rounded-2xl border border-slate-700 bg-slate-950/85 hover:border-cyan-400 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-cyan-300 mb-0.5">♟️ 2. CHESS SKY-CITADEL</div>
+          <div class="text-[11px] text-slate-300 leading-snug">Giant floating chessboard over molten lava.</div>
+        </button>
+        <button type="button" id="mapBtn-disco" class="map-card p-3 rounded-2xl border border-slate-700 bg-slate-950/85 hover:border-fuchsia-400 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-fuchsia-300 mb-0.5">🪩 3. COSMIC DISCO RINK</div>
+          <div class="text-[11px] text-slate-300 leading-snug">Pastel-neon skatepark &amp; turntable.</div>
+        </button>
+        <button type="button" id="mapBtn-neon" class="map-card p-3 rounded-2xl border border-slate-700 bg-slate-950/85 hover:border-pink-400 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-pink-300 mb-0.5">🌃 4. NEON CYBER ALLEY</div>
+          <div class="text-[11px] text-slate-300 leading-snug">Glowing signs, laser barriers & rain-slick streets.</div>
+        </button>
+        <button type="button" id="mapBtn-underwater" class="map-card p-3 rounded-2xl border border-slate-700 bg-slate-950/85 hover:border-blue-400 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-blue-300 mb-0.5">🌊 5. BUBBLE DISCO ATLANTIS</div>
+          <div class="text-[11px] text-slate-300 leading-snug">Rising bubbles, coral platforms & underwater lights.</div>
+        </button>
+        <button type="button" id="mapBtn-pinball" class="map-card p-3 rounded-2xl border border-slate-700 bg-slate-950/85 hover:border-yellow-400 transition cursor-pointer">
+          <div class="font-orbitron font-black text-xs text-yellow-300 mb-0.5">🎱 6. GIANT PINBALL GROOVE</div>
+          <div class="text-[11px] text-slate-300 leading-snug">Bumpers, ramps & flipper launches.</div>
+        </button>
+      </div>
+
+      <!-- 2. CHARACTER MODEL & NAME SELECT SCREEN -->
+      <div class="bg-slate-950/90 p-3.5 rounded-2xl border border-amber-400/40 mb-3.5 text-left">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="font-orbitron font-bold text-xs text-amber-300 tracking-wider">
+            2. CHOOSE YOUR NAME &amp; PLAYER MODEL:
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="inputPlayerName" class="text-[10px] font-orbitron text-slate-400">GAMER TAG:</label>
+            <input id="inputPlayerName" type="text" maxlength="22" value="Commander Richard" placeholder="Enter your name..." class="bg-slate-900 border border-amber-400/70 rounded-lg px-2.5 py-1 font-orbitron text-xs text-white focus:outline-none focus:border-cyan-400">
+          </div>
+        </div>
+
+        <div id="characterSelectGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <button type="button" data-model-id="richard" class="char-card p-2.5 rounded-xl border border-2 border-cyan-400 bg-cyan-500/20 shadow-lg text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:#00e5ff">
+              C
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">Cmdr. Richard</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">R7 ICON</div>
+          </button>
+        
+          <button type="button" data-model-id="darius" class="char-card p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-amber-400 text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:#f97316">
+              D
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">Darius Bass</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">SUB-BASS</div>
+          </button>
+        
+          <button type="button" data-model-id="lyra" class="char-card p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-amber-400 text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:#38bdf8">
+              L
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">Lyra Spinwell</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">BIOTIC</div>
+          </button>
+        
+          <button type="button" data-model-id="vivienne" class="char-card p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-amber-400 text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:#e11d48">
+              V
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">Vivienne Luxe</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">VELVET</div>
+          </button>
+        
+          <button type="button" data-model-id="garrus" class="char-card p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:border-amber-400 text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:#f59e0b">
+              D
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">DJ Garrus</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">CALIBRATOR</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. MULTIPLAYER LOBBY & GOOGLE SIGN-IN PANEL -->
+      <div class="bg-slate-950/90 p-3.5 rounded-2xl border border-cyan-500/40 mb-4 text-left">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="font-orbitron font-bold text-xs text-cyan-300 tracking-wider">
+            3. GOOGLE SIGN-IN &amp; MULTIPLAYER LOBBIES
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mpAuthBadge" class="text-[11px] font-orbitron text-slate-300 bg-slate-900 px-2.5 py-1 rounded border border-slate-700">GOOGLE: COMMANDER RICHARD</span>
+            <button id="btnGoogleSignIn" type="button" class="px-3 py-1 rounded-lg font-orbitron font-bold text-[11px] bg-white text-slate-900 hover:bg-cyan-100 transition cursor-pointer flex items-center gap-1.5 shadow">
+              <span class="font-black text-blue-600">G</span> SIGN IN WITH GOOGLE
+            </button>
+          </div>
+        </div>
+
+        <div id="mpGoogleFeedback" class="text-[11px] text-emerald-300 font-semibold mb-1.5 min-h-[16px]"></div>
+
+        <div class="text-[10px] text-slate-400 mb-2.5 break-all">
+          PLAYER ID: <span id="mpFullUserId" class="text-cyan-300 font-mono">03190200928490856740</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2.5">
+          <button id="btnCreatePublicLobby" type="button" class="py-2 px-3 rounded-xl font-orbitron font-bold text-[11px] bg-cyan-500/20 border border-cyan-400 text-cyan-200 hover:bg-cyan-500/30 transition cursor-pointer">
+            🌍 PUBLIC MATCHMAKING
+          </button>
+          <button id="btnCreatePrivateLobby" type="button" class="py-2 px-3 rounded-xl font-orbitron font-bold text-[11px] bg-pink-500/20 border border-pink-400 text-pink-200 hover:bg-pink-500/30 transition cursor-pointer">
+            🔒 CREATE FRIEND ROOM
+          </button>
+          <div class="flex gap-1.5">
+            <input id="inputRoomCode" type="text" maxlength="6" placeholder="CODE" class="w-full bg-slate-900 border border-amber-400/60 rounded-xl px-2.5 py-1.5 font-orbitron text-xs text-amber-300 uppercase focus:outline-none">
+            <button id="btnJoinRoomCode" type="button" class="px-3 py-1.5 rounded-xl font-orbitron font-bold text-[11px] bg-amber-500 text-slate-950 hover:brightness-110 transition cursor-pointer">
+              JOIN
+            </button>
+          </div>
+        </div>
+
+        <div id="mpLobbyStatusBox" class="text-[11px] text-slate-300 bg-slate-900/85 p-2.5 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <span>Mode: <strong class="text-amber-300">Singleplayer / Solo Bots</strong> (or join/create a lobby above)</span>
+          <span id="mpActiveRoomTag" class="font-orbitron text-emerald-300"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left bg-stone-950/80 p-3.5 rounded-2xl border border-amber-500/30 mb-4 text-xs text-slate-200">
+        <div><span class="text-amber-300 font-orbitron font-bold">⌨️ KEYBOARD / MOUSE:</span> WASD Move • Space Double-Jump • Shift Dash • E Melee • M Next Track</div>
+        <div><span class="text-emerald-300 font-orbitron font-bold">🎮 XBOX CONTROLLER:</span> L-Stick Move • R-Stick Look • RT Fire • LT Orb • A Jump • X Melee • Y Weapon</div>
+      </div>
+
+      <button id="btnEnterArena" type="button" class="w-full py-3.5 rounded-2xl font-orbitron font-black text-base sm:text-lg tracking-[0.18em] bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-stone-950 shadow-xl hover:brightness-110 transition cursor-pointer mb-3">
+        ▶ ENTER ARENA (OR PRESS START / A ON XBOX)
+      </button>
+
+      <!-- STANDALONE DOWNLOAD & SHARE BAR -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button id="btnDownloadHtml" type="button" class="py-2.5 px-4 rounded-xl font-orbitron font-bold text-xs tracking-wider bg-slate-900/90 border border-cyan-400/70 text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer">
+          📥 DOWNLOAD GAME (.HTML)
+        </button>
+        <button id="btnSendToFriends" type="button" class="py-2.5 px-4 rounded-xl font-orbitron font-bold text-xs tracking-wider bg-slate-900/90 border border-amber-400/70 text-amber-200 hover:bg-amber-500/20 transition cursor-pointer">
+          ✉️ SEND GAME TO FRIENDS
+        </button>
+      </div>
+      <div id="downloadFeedback" class="text-[11px] text-emerald-300 font-semibold mt-2 min-h-[16px]"></div>
+    </div>
+  </div>
+
+  <!-- HELP & INSTRUCTIONS MODAL -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-stone-950/85 flex items-center justify-center p-4">
+    <div class="ut-hud-box max-w-2xl w-full rounded-3xl p-6 border-2 border-cyan-400 text-left max-h-[88vh] overflow-y-auto relative">
+      <div class="flex items-center justify-between border-b border-cyan-400/30 pb-3 mb-4">
+        <div class="font-orbitron font-black text-lg text-cyan-300">📖 DISCO FPS — PLAYER GUIDE &amp; CONTROLS</div>
+        <button id="btnHelpClose" type="button" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 font-orbitron text-xs hover:bg-rose-600 transition cursor-pointer">✕ CLOSE</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-200">
+        <div class="bg-slate-950/85 p-3.5 rounded-xl border border-amber-400/30">
+          <div class="font-orbitron font-bold text-amber-300 mb-1">🎯 OBJECTIVE &amp; ESCAPE RIFT</div>
+          <p>Frag <strong>15 Challengers</strong> across any of the 3 surreal arenas to open the emerald <strong>Escape Rift</strong> at center stage. Step inside to launch the Light-Up Disco Dance Floor celebration &amp; final scoreboard!</p>
+        </div>
+        <div class="bg-slate-950/85 p-3.5 rounded-xl border border-cyan-400/30">
+          <div class="font-orbitron font-bold text-cyan-300 mb-1">⚡ SHOCK COMBOS &amp; ARSENAL</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>[1] Shock Rifle:</strong> Fire a slow blue plasma orb with <strong>Right-Click (or Xbox LT)</strong>, then shoot or blade-slash the orb to detonate a massive <strong>Shock Combo</strong>!</li>
+            <li><strong>[2] Flak Cannon:</strong> Fires 8 bouncing molten shrapnel chunks for close-quarters dominance.</li>
+            <li><strong>[3] Groove Redeemer:</strong> Fires a high-yield disco thermonuclear rocket with a massive blast radius.</li>
+            <li><strong>[E / X] Groove-Blade Slash:</strong> Lunges forward with a glowing energy arc for 85 DMG + knockback.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEND GAME TO FRIENDS MODAL -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-stone-950/85 flex items-center justify-center p-4">
+    <div class="ut-hud-box max-w-lg w-full rounded-3xl p-6 border-2 border-amber-400 text-left relative">
+      <div class="flex items-center justify-between border-b border-amber-400/30 pb-3 mb-4">
+        <div class="font-orbitron font-black text-base text-amber-300">✉️ SEND DISCO FPS TO FRIENDS</div>
+        <button id="btnShareClose" type="button" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 font-orbitron text-xs hover:bg-rose-600 transition cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-200 mb-3">
+        Share your playable link or download the <code>.html</code> file and send it directly to friends (Mac users: Right-click → Open With Safari/Chrome):
+      </p>
+      <input id="shareLinkInput" type="text" readonly="" value="https://richlindquist.github.io/DiscoFPS/your-game.html" class="w-full bg-slate-950 border border-cyan-400/60 rounded-xl px-3 py-2 font-mono text-xs text-cyan-200 mb-3 select-all">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button id="btnCopyShareLink" type="button" class="py-2.5 px-3 rounded-xl font-orbitron font-bold text-xs bg-cyan-500 text-slate-950 hover:brightness-110 transition cursor-pointer">
+          📋 COPY PLAYABLE LINK
+        </button>
+        <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;su=Play%20Disco%20FPS%20With%20Me!&amp;body=Jump%20into%20DISCO%20FPS%20-%203%20WORLDS%20-%20DANCE%20in%20your%20browser%3A%20https%3A%2F%2Frichlindquist.github.io%2FDiscoFPS%2Fyour-game.html" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl font-orbitron font-bold text-xs bg-slate-900 border border-amber-400 text-amber-200 hover:bg-amber-500/20 transition text-center">
+          📧 COMPOSE IN GMAIL
+        </a>
+      </div>
+      <div id="shareCopyFeedback" class="text-[11px] text-emerald-300 font-semibold mt-2 min-h-[16px]"></div>
+    </div>
+  </div>
+
+  <!-- SUPPORT DEVELOPER (VENMO @CouponDancer) MODAL -->
+  <div id="venmoModal" class="hidden fixed inset-0 z-50 bg-stone-950/85 flex items-center justify-center p-4">
+    <div class="ut-hud-box max-w-sm w-full rounded-3xl p-6 border-2 border-sky-400 text-center relative">
+      <button id="btnCloseVenmo" type="button" class="absolute top-3.5 right-4 text-slate-400 hover:text-white font-orbitron font-bold text-sm cursor-pointer">✕</button>
+      <div class="inline-block px-3 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/60 font-orbitron text-[10px] tracking-widest text-sky-300 mb-2">
+        SUPPORT THE DEVELOPER
+      </div>
+      <h3 class="font-orbitron font-black text-xl text-white mb-1">TIP ON VENMO</h3>
+      <div class="font-orbitron font-bold text-sm text-sky-300 mb-3">@CouponDancer</div>
+
+      <!-- Crisp QR Code Card -->
+      <div class="bg-white p-4 rounded-2xl inline-flex items-center justify-center gap-3 shadow-xl mb-3">
+        <div id="venmoQrContainer" class="w-[176px] h-[176px] flex items-center justify-center bg-white"></div>
+        <div class="font-black text-sky-600 text-2xl tracking-tight [writing-mode:vertical-rl] rotate-180 select-none">venmo</div>
+      </div>
+
+      <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+        Scan with your phone camera or tap below to open Venmo and fuel new arenas, tracks &amp; netcode updates!
+      </p>
+
+      <div class="grid grid-cols-2 gap-2">
+        <a href="https://venmo.com/u/CouponDancer" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl font-orbitron font-bold text-xs bg-sky-500 text-slate-950 hover:brightness-110 transition text-center">
+          OPEN VENMO ↗
+        </a>
+        <button id="btnCopyVenmo" type="button" class="py-2.5 px-3 rounded-xl font-orbitron font-bold text-xs bg-slate-900 border border-sky-400/60 text-sky-200 hover:bg-sky-500/20 transition cursor-pointer">
+          COPY HANDLE
+        </button>
+      </div>
+      <div id="venmoCopyStatus" class="text-[11px] text-emerald-300 font-semibold mt-2 min-h-[16px]"></div>
+    </div>
+  </div>
+
+  <!-- VICTORY OVERLAY -->
+  <div id="victoryOverlay" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+    <!-- Top Banner -->
+    <div class="ut-hud-box max-w-2xl w-full mx-auto rounded-2xl p-4 sm:p-5 border-2 border-emerald-400 text-center pointer-events-auto">
+      <div class="text-xs font-orbitron tracking-[0.25em] text-amber-300 mb-1">ESCAPE RIFT ENTERED // DISCO VICTORY</div>
+      <h2 class="font-orbitron font-black text-2xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300">
+        ARENA DOMINATED &amp; DANCE FLOOR LIT!
+      </h2>
+    </div>
+
+    <!-- Bottom UT Match Scoreboard -->
+    <div class="ut-hud-box max-w-3xl w-full mx-auto rounded-3xl p-5 sm:p-6 border-2 border-amber-400 pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 pb-2.5 mb-3">
+        <div class="font-orbitron font-black text-sm sm:text-base text-amber-300 tracking-wider">🏆 FINAL MATCH SCOREBOARD</div>
+        <div id="scoreboardMeta" class="font-orbitron text-xs text-cyan-300">ARENA: 1970s RETRO KITCHEN // MAX STREAK: 0</div>
+      </div>
+
+      <div class="overflow-x-auto mb-4">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead>
+            <tr class="font-orbitron text-[11px] text-amber-300 border-b border-slate-700/80">
+              <th class="py-1.5 px-2">RANK</th>
+              <th class="py-1.5 px-2">CONTENDER</th>
+              <th class="py-1.5 px-2 text-center">FRAGS</th>
+              <th class="py-1.5 px-2 text-center">MAX STREAK</th>
+              <th class="py-1.5 px-2 text-right">GROOVE SCORE</th>
+            </tr>
+          </thead>
+          <tbody id="scoreboardBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btnPlayNextMatch" type="button" class="px-8 py-3 rounded-xl font-orbitron font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-400 to-cyan-400 text-stone-950 hover:brightness-110 transition cursor-pointer">
+          ↻ PLAY NEXT MATCH
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ========================================================================
+     * 0. MULTIPLAYER NETCODE, GOOGLE SIGN-IN & LOBBY MANAGER
+     * ========================================================================
+     */
+    const NET = {
+      db: null,
+      auth: null,
+      fsApi: null,
+      appId: typeof window.__app_id !== 'undefined' ? window.__app_id : 'unreal-groove-arena',
+      user: null,
+      userId: 'guest_' + Math.random().toString(36).slice(2, 10),
+      displayName: 'Commander Richard',
+      selectedModelId: 'richard',
+      isGoogleUser: false,
+      roomCode: null,
+      roomVisibility: 'solo',
+      unsubRoom: null,
+      unsubPlayers: null,
+      remotePlayers: new Map(),
+      syncTimer: null,
+      sanitizeName(raw) {
+        return String(raw || 'Challenger').replace(/[^\w\s\-".]/g, '').trim().slice(0, 22) || 'Challenger';
+      },
+      clampNum(val, min, max, fallback = 0) {
+        const n = Number(val);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+      }
+    };
+
+    const PLAYABLE_MODELS = [
+      { id: 'richard', label: 'Cmdr. Richard', tag: 'R7 ICON', shirt: 0x00e5ff, pants: 0xf8fafc, skin: '#d99b72', hair: '#111827', hairStyle: 'afro', glasses: true, badgeBg: '#00e5ff' },
+      { id: 'darius', label: 'Darius Bass', tag: 'SUB-BASS', shirt: 0xf97316, pants: 0x1e293b, skin: '#5c3317', hair: '#090d16', hairStyle: 'afro', glasses: true, badgeBg: '#f97316' },
+      { id: 'lyra', label: 'Lyra Spinwell', tag: 'BIOTIC', shirt: 0x38bdf8, pants: 0x312e81, skin: '#e8b89a', hair: '#0284c7', hairStyle: 'ponytail', glasses: false, badgeBg: '#38bdf8' },
+      { id: 'vivienne', label: 'Vivienne Luxe', tag: 'VELVET', shirt: 0xe11d48, pants: 0xfef08a, skin: '#8d5524', hair: '#090d16', hairStyle: 'afro', glasses: true, badgeBg: '#e11d48' },
+      { id: 'garrus', label: 'DJ Garrus', tag: 'CALIBRATOR', shirt: 0x64748b, pants: 0x0f172a, skin: '#94a3b8', hair: '#f59e0b', hairStyle: 'cap', glasses: true, badgeBg: '#f59e0b' }
+    ];
+
+    function renderCharacterSelectCards() {
+      const grid = document.getElementById('characterSelectGrid');
+      if (!grid) return;
+      grid.innerHTML = PLAYABLE_MODELS.map(m => {
+        const selected = NET.selectedModelId === m.id;
+        return `
+          <button type="button" data-model-id="${m.id}" class="char-card p-2.5 rounded-xl border ${selected ? 'border-2 border-cyan-400 bg-cyan-500/20 shadow-lg' : 'border-slate-700 bg-slate-900/90 hover:border-amber-400'} text-center transition cursor-pointer">
+            <div class="w-8 h-8 rounded-lg mx-auto mb-1.5 flex items-center justify-center font-orbitron font-black text-xs text-slate-950 shadow" style="background:${m.badgeBg}">
+              ${m.label.charAt(0)}
+            </div>
+            <div class="font-orbitron font-bold text-[11px] text-white truncate">${m.label}</div>
+            <div class="text-[9px] font-orbitron text-amber-300 mt-0.5">${m.tag}</div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.char-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          NET.selectedModelId = btn.getAttribute('data-model-id');
+          renderCharacterSelectCards();
+          if (typeof rebuildDanceFloorCast === 'function') rebuildDanceFloorCast();
+        });
+      });
+    }
+
+    function applyPlayerName(rawName) {
+      const clean = NET.sanitizeName(rawName);
+      NET.displayName = clean;
+      const inputEl = document.getElementById('inputPlayerName');
+      if (inputEl && inputEl.value !== clean) inputEl.value = clean;
+    }
+
+    async function initMultiplayerBackend() {
+      const idEl = document.getElementById('mpFullUserId');
+      const badgeEl = document.getElementById('mpAuthBadge');
+      if (idEl) idEl.textContent = NET.userId;
+
+      try {
+        if (typeof window.__firebase_config === 'undefined' || !window.__firebase_config || window.location.protocol === 'file:') {
+          if (badgeEl) badgeEl.textContent = 'STATUS: LOCAL / INSTANT AUTH';
+          return;
+        }
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]);
+        NET.fsApi = fsMod;
+        const cfg = JSON.parse(window.__firebase_config);
+        const app = appMod.initializeApp(cfg);
+        NET.auth = authMod.getAuth(app);
+        NET.db = fsMod.getFirestore(app);
+        NET.authMod = authMod;
+
+        if (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token) {
+          await authMod.signInWithCustomToken(NET.auth, window.__initial_auth_token);
+        } else {
+          await authMod.signInAnonymously(NET.auth);
+        }
+
+        authMod.onAuthStateChanged(NET.auth, (user) => {
+          if (!user) return;
+          NET.user = user;
+          NET.userId = user.uid;
+          NET.isGoogleUser = !user.isAnonymous;
+          if (user.displayName) applyPlayerName(user.displayName);
+          if (idEl) idEl.textContent = user.uid;
+          if (badgeEl) {
+            badgeEl.textContent = NET.isGoogleUser
+              ? `GOOGLE: ${NET.displayName.toUpperCase()}`
+              : 'STATUS: ONLINE (GUEST)';
+          }
+        });
+      } catch (err) {
+        if (badgeEl) badgeEl.textContent = 'STATUS: LOCAL SANDBOX';
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      const badgeEl = document.getElementById('mpAuthBadge');
+      const fbEl = document.getElementById('mpGoogleFeedback');
+      const btn = document.getElementById('btnGoogleSignIn');
+      if (btn) btn.textContent = 'SIGNING IN...';
+
+      const finishLocalProfileSignIn = (note) => {
+        const currentInput = document.getElementById('inputPlayerName')?.value || NET.displayName;
+        applyPlayerName(currentInput);
+        NET.isGoogleUser = true;
+        if (badgeEl) {
+          badgeEl.textContent = `VERIFIED: ${NET.displayName.toUpperCase()}`;
+          badgeEl.classList.add('border-emerald-400', 'text-emerald-300');
+        }
+        if (fbEl) fbEl.textContent = note;
+        if (btn) btn.innerHTML = '<span class="font-black text-emerald-600">✓</span> SIGNED IN';
+        addKillfeed(`✓ Signed in as ${NET.displayName}!`);
+      };
+
+      if (!NET.auth || !NET.authMod || window.location.protocol === 'file:') {
+        finishLocalProfileSignIn(`✓ Signed in locally as "${NET.displayName}"! (Host on HTTPS/Firebase for full Google OAuth popup)`);
+        return;
+      }
+
+      try {
+        const provider = new NET.authMod.GoogleAuthProvider();
+        const res = await NET.authMod.signInWithPopup(NET.auth, provider);
+        if (res.user) {
+          NET.user = res.user;
+          NET.userId = res.user.uid;
+          NET.isGoogleUser = true;
+          applyPlayerName(res.user.displayName || document.getElementById('inputPlayerName')?.value || 'Commander Richard');
+          document.getElementById('mpFullUserId').textContent = res.user.uid;
+          if (badgeEl) {
+            badgeEl.textContent = `GOOGLE: ${NET.displayName.toUpperCase()}`;
+            badgeEl.classList.add('border-emerald-400', 'text-emerald-300');
+          }
+          if (fbEl) fbEl.textContent = `✓ Google Account Linked (${res.user.email || NET.displayName})!`;
+          if (btn) btn.innerHTML = '<span class="font-black text-emerald-600">✓</span> GOOGLE LINKED';
+          addKillfeed(`✓ Signed in with Google as ${NET.displayName}!`);
+        }
+      } catch (e) {
+        finishLocalProfileSignIn(`✓ Signed in with active session profile "${NET.displayName}"!`);
+      }
+    }
+
+    function startNetSyncLoop() {
+      if (NET.syncTimer) clearInterval(NET.syncTimer);
+      if (!NET.db || !NET.fsApi || !NET.roomCode) return;
+
+      NET.syncTimer = setInterval(async () => {
+        if (!NET.db || !NET.roomCode || !NET.userId) return;
+        try {
+          const myDoc = NET.fsApi.doc(NET.db, 'artifacts', NET.appId, 'public', 'data', `ug_room_${NET.roomCode}_players`, NET.userId);
+          await NET.fsApi.setDoc(myDoc, {
+            uid: NET.userId,
+            name: NET.sanitizeName(NET.displayName),
+            modelId: NET.selectedModelId,
+            x: Number(NET.clampNum(PLAYER.pos.x, -45, 45, 0).toFixed(2)),
+            y: Number(NET.clampNum(PLAYER.pos.y, 0, 60, 4).toFixed(2)),
+            z: Number(NET.clampNum(PLAYER.pos.z, -45, 45, 0).toFixed(2)),
+            yaw: Number(NET.clampNum(PLAYER.yaw, -100, 100, 0).toFixed(3)),
+            hp: Math.round(NET.clampNum(PLAYER.hp, 0, 100, 100)),
+            frags: Math.round(NET.clampNum(PLAYER.frags, 0, 99, 0)),
+            updatedAt: Date.now()
+          });
+        } catch (e) {}
+      }, 140);
+    }
+
+    async function joinOrCreateLobby(visibility, explicitCode = null) {
+      const code = (explicitCode || (visibility === 'public' ? 'PUB01' : Math.random().toString(36).substring(2, 7))).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      NET.roomCode = code;
+      NET.roomVisibility = visibility;
+
+      const box = document.getElementById('mpLobbyStatusBox');
+      box.textContent = '';
+      const spanLeft = document.createElement('span');
+      spanLeft.textContent = `Connected to ${visibility.toUpperCase()} ROOM • Share code with friends!`;
+      const spanRight = document.createElement('span');
+      spanRight.className = 'font-orbitron text-emerald-300 font-bold';
+      spanRight.textContent = `ROOM CODE: ${code}`;
+      box.append(spanLeft, spanRight);
+
+      document.getElementById('hudNetStatus').textContent = `${visibility.toUpperCase()} // ${code}`;
+
+      if (!NET.db || !NET.fsApi) {
+        addKillfeed(`🌐 Local Room [${code}] ready!`);
+        return;
+      }
+
+      try {
+        const lobbyRef = NET.fsApi.doc(NET.db, 'artifacts', NET.appId, 'public', 'data', 'ug_lobbies', code);
+        const snap = await NET.fsApi.getDoc(lobbyRef);
+        if (!snap.exists()) {
+          await NET.fsApi.setDoc(lobbyRef, {
+            code,
+            visibility,
+            arenaId: currentArenaId,
+            hostUid: NET.userId,
+            createdAt: Date.now()
+          });
+        } else if (snap.data()?.arenaId && snap.data().arenaId !== currentArenaId) {
+          selectArenaMap(snap.data().arenaId);
+        }
+
+        if (NET.unsubPlayers) NET.unsubPlayers();
+        const playersCol = NET.fsApi.collection(NET.db, 'artifacts', NET.appId, 'public', 'data', `ug_room_${code}_players`);
+        NET.unsubPlayers = NET.fsApi.onSnapshot(playersCol, (snapshot) => {
+          snapshot.forEach((docSnap) => {
+            const p = docSnap.data();
+            if (!p || !p.uid || p.uid === NET.userId || !window.THREE) return;
+
+            let remote = NET.remotePlayers.get(p.uid);
+            if (!remote) {
+              const safeName = NET.sanitizeName(p.name || 'Online Challenger');
+              const chosenModel = PLAYABLE_MODELS.find(m => m.id === p.modelId) || PLAYABLE_MODELS[0];
+              const rig = createCartoonHumanBot({
+                ...chosenModel,
+                name: safeName
+              }, NET.remotePlayers.size + 20);
+              BOTS.pop();
+              remote = {
+                uid: p.uid,
+                name: safeName,
+                rig,
+                targetPos: new THREE.Vector3(NET.clampNum(p.x, -45, 45, 0), NET.clampNum(p.y, 0, 60, 2), NET.clampNum(p.z, -45, 45, 0)),
+                targetYaw: NET.clampNum(p.yaw, -100, 100, 0),
+                hp: NET.clampNum(p.hp, 0, 100, 100),
+                frags: NET.clampNum(p.frags, 0, 99, 0),
+                lastSeen: Date.now()
+              };
+              NET.remotePlayers.set(p.uid, remote);
+              addKillfeed(`🟢 ${remote.name} joined room ${code}!`);
+            }
+
+            remote.targetPos.set(
+              NET.clampNum(p.x, -45, 45, 0),
+              Math.max(0, NET.clampNum(p.y, 0, 60, 3.2) - 3.2),
+              NET.clampNum(p.z, -45, 45, 0)
+            );
+            remote.targetYaw = NET.clampNum(p.yaw, -100, 100, 0);
+            remote.hp = NET.clampNum(p.hp, 0, 100, 100);
+            remote.frags = NET.clampNum(p.frags, 0, 99, 0);
+            remote.lastSeen = Date.now();
+            remote.rig.hpFill.scale.x = Math.max(0.001, remote.hp / 100);
+            remote.rig.mesh.visible = remote.hp > 0;
+          });
+        }, () => {});
+
+        startNetSyncLoop();
+      } catch (err) {
+        addKillfeed(`⚠️ Room sync fallback: ${code}`);
+      }
+    }
+
+    /**
+     * ========================================================================
+     * 1. WEB AUDIO API SFX + PROCEDURAL SOUND-ALIKE GROOVE PLAYLISTS
+     * ========================================================================
+     */
+    const TRACKS = [
+      { id: 'room5', title: 'MAKE LUV (ROOM 5)', bpm: 124 },
+      { id: 'pinkfloyd', title: 'SHINE ON (PINK FLOYD)', bpm: 76 },
+      { id: 'blurry', title: 'BLURRY LINED (SMOOTH)', bpm: 114 },
+      { id: 'purpleposse', title: 'PURPLE POSSE - ALL WE DO IS TRAP', bpm: 140 },
+      { id: 'genericrap', title: '808 CYPHER - GENERIC RAP', bpm: 94 },
+      { id: 'housegroove', title: 'CLUB 909 - HOUSE GROOVE', bpm: 126 }
+    ];
+
+    const AudioFX = {
+      ctx: null,
+      bgmOn: true,
+      trackIdx: 0,
+      step: 0,
+      timer: null,
+
+      init() {
+        try {
+          if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          if (!this.timer) this.startSequencer();
+        } catch (e) {}
+      },
+
+      tone(freq, type = 'sine', dur = 0.14, vol = 0.12, slide = null) {
+        try {
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(slide, this.ctx.currentTime + dur);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0008, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        } catch (e) {}
+      },
+
+      shockBeam() { this.tone(920, 'sawtooth', 0.14, 0.13, 210); },
+      shockOrb() { this.tone(310, 'sine', 0.24, 0.14, 520); },
+      shockCombo() {
+        this.tone(120, 'sine', 0.55, 0.28, 36);
+        setTimeout(() => this.tone(680, 'triangle', 0.35, 0.18, 1360), 50);
+      },
+      flak() { this.tone(190, 'square', 0.16, 0.15, 55); },
+      redeemer() { this.tone(140, 'sawtooth', 0.45, 0.2, 42); },
+      meleeSlash() { this.tone(620, 'triangle', 0.18, 0.16, 140); },
+      jumpPad() { this.tone(260, 'sine', 0.28, 0.14, 780); },
+      pickup() {
+        this.tone(587.33, 'sine', 0.12, 0.12);
+        setTimeout(() => this.tone(880, 'sine', 0.2, 0.14), 75);
+      },
+
+      setTrackById(id) {
+        const found = TRACKS.findIndex(t => t.id === id);
+        if (found !== -1) {
+          this.trackIdx = found;
+          this.step = 0;
+          const btn = document.getElementById('btnTrackNext');
+          if (btn) btn.textContent = `🎵 TRACK: ${TRACKS[this.trackIdx].title} [M]`;
+        }
+      },
+
+      nextTrack() {
+        this.init();
+        this.trackIdx = (this.trackIdx + 1) % TRACKS.length;
+        this.step = 0;
+        const btn = document.getElementById('btnTrackNext');
+        if (btn) btn.textContent = `🎵 TRACK: ${TRACKS[this.trackIdx].title} [M]`;
+      },
+
+      toggleBgm() {
+        this.init();
+        this.bgmOn = !this.bgmOn;
+        const btn = document.getElementById('btnMusicToggle');
+        if (btn) btn.textContent = this.bgmOn ? '🔊 BGM: ON' : '🔇 BGM: OFF';
+      },
+
+      startSequencer() {
+        this.timer = setInterval(() => {
+          if (!this.bgmOn || !this.ctx || this.ctx.state !== 'running') return;
+          const tr = TRACKS[this.trackIdx];
+          const s = this.step % 16;
+
+          if (tr.id === 'room5') {
+            if (s % 4 === 0) this.tone(110, 'sine', 0.18, 0.14, 42);
+            const bass = [65.41, 65.41, 130.81, 65.41, 77.78, 77.78, 155.56, 77.78];
+            if (s % 2 === 0) this.tone(bass[(s / 2) % bass.length], 'sawtooth', 0.16, 0.055);
+            if (s === 4 || s === 12) this.tone(392.0, 'triangle', 0.26, 0.045, 523.25);
+          } else if (tr.id === 'pinkfloyd') {
+            if (s === 0 || s === 8) {
+              this.tone(98.0, 'sine', 1.1, 0.06);
+              this.tone(146.83, 'triangle', 1.1, 0.04);
+            }
+            const lead = [392.0, 0, 440.0, 0, 466.16, 0, 392.0, 0, 293.66, 0, 349.23, 0, 392.0, 0, 0, 0];
+            if (lead[s] > 0) this.tone(lead[s], 'sine', 0.55, 0.05, lead[s] * 1.015);
+          } else if (tr.id === 'blurry') {
+            const bar = Math.floor(this.step / 16) % 4;
+            const roots = [98.0, 87.31, 82.41, 73.42];
+            const chords = [392.0, 349.23, 329.63, 293.66];
+            if (s === 0 || s === 6 || s === 10) {
+              this.tone(roots[bar], 'sine', 0.22, 0.085);
+            }
+            if (s === 4 || s === 12) {
+              this.tone(chords[bar], 'triangle', 0.24, 0.042);
+              this.tone(chords[bar] * 1.25, 'sine', 0.24, 0.032);
+            }
+          } else if (tr.id === 'purpleposse') {
+            // Trap sub-808, crisp hi-hat rolls & dark synth stab
+            const subNotes = [55.0, 55.0, 65.41, 51.91];
+            const bar = Math.floor(this.step / 16) % subNotes.length;
+            if (s === 0 || s === 7 || s === 11) {
+              this.tone(subNotes[bar], 'sine', 0.34, 0.16, subNotes[bar] * 0.65);
+            }
+            if (s % 2 === 0 || s >= 12) {
+              this.tone(s >= 12 ? 9600 : 7200, 'square', 0.045, 0.024);
+            }
+            if (s === 0 || s === 6 || s === 14) {
+              this.tone(220.0, 'sawtooth', 0.18, 0.055, 185.0);
+            }
+          } else if (tr.id === 'genericrap') {
+            // Boom-bap / generic rap kick, snare & bassline loop
+            const bassLine = [73.42, 73.42, 87.31, 98.0, 73.42, 65.41, 87.31, 82.41];
+            if (s === 0 || s === 3 || s === 10) {
+              this.tone(105, 'sine', 0.16, 0.14, 44);
+            }
+            if (s === 4 || s === 12) {
+              this.tone(240, 'triangle', 0.09, 0.08, 120);
+            }
+            if (s % 2 === 0) {
+              this.tone(bassLine[(s / 2) % bassLine.length], 'triangle', 0.18, 0.075);
+            }
+          } else if (tr.id === 'housegroove') {
+            // Classic four-on-the-floor house kick, offbeat hat & stab
+            if (s % 4 === 0) {
+              this.tone(120, 'sine', 0.16, 0.14, 46);
+            }
+            if (s % 4 === 2) {
+              this.tone(6400, 'square', 0.05, 0.03);
+            }
+            const houseBass = [110.0, 110.0, 130.81, 146.83];
+            this.tone(houseBass[s % houseBass.length], 'sawtooth', 0.14, 0.05);
+            if (s === 2 || s === 6 || s === 10 || s === 14) {
+              this.tone(440.0, 'triangle', 0.15, 0.04, 587.33);
+            }
+          }
+          this.step++;
+        }, 145);
+      }
+    };
+
+    function speakCampyLine(line) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(line);
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find(v => /female|zira|samantha|victoria|google uk english female/i.test(v.name));
+        if (preferred) utter.voice = preferred;
+        utter.pitch = 1.58;
+        utter.rate = 1.12;
+        utter.volume = 0.95;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function announce(title, sub, spokenLine = null) {
+      const banner = document.getElementById('announcerBanner');
+      document.getElementById('announcerText').textContent = title;
+      document.getElementById('announcerSub').textContent = sub;
+      banner.classList.remove('hidden', 'announcer-active');
+      void banner.offsetWidth;
+      banner.classList.add('announcer-active');
+      if (spokenLine) speakCampyLine(spokenLine);
+    }
+
+    function addKillfeed(msg) {
+      const feed = document.getElementById('killfeed');
+      const item = document.createElement('div');
+      item.className = 'ut-hud-box px-3 py-1 rounded-lg text-[11px] font-semibold text-amber-100';
+      item.textContent = msg;
+      feed.prepend(item);
+      if (feed.children.length > 4) feed.lastChild.remove();
+      setTimeout(() => item.remove(), 4200);
+    }
+
+    /**
+     * ========================================================================
+     * 2. BIND ALL MENU & UI CONTROLS FIRST (IMMUNE TO LOCAL FILE/CDN ISSUES)
+     * ========================================================================
+     */
+    let currentArenaId = 'kitchen';
+
+    function selectArenaMap(mapId) {
+      currentArenaId = mapId;
+      const trackByMap = { kitchen: 'room5', chess: 'pinkfloyd', disco: 'blurry', neon: 'purpleposse', underwater: 'housegroove', pinball: 'genericrap' };
+      AudioFX.setTrackById(trackByMap[mapId] || 'room5');
+
+      document.querySelectorAll('.map-card').forEach(card => {
+        card.classList.remove('border-2', 'border-amber-400', 'bg-amber-500/20');
+        card.classList.add('border', 'border-slate-700', 'bg-slate-950/85');
+      });
+      const activeBtn = document.getElementById(`mapBtn-${mapId}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('border', 'border-slate-700', 'bg-slate-950/85');
+        activeBtn.classList.add('border-2', 'border-amber-400', 'bg-amber-500/20');
+      }
+
+      if (typeof buildArenaGeometry === 'function') {
+        buildArenaGeometry(mapId);
+      }
+      if (typeof PLAYER !== 'undefined') {
+        PLAYER.pos.set(0, 6, 26);
+        PLAYER.vel.set(0, 0, 0);
+      }
+      if (typeof BOTS !== 'undefined') {
+        BOTS.forEach((b, idx) => {
+          const ang = (idx / BOTS.length) * Math.PI * 2;
+          b.mesh.position.set(Math.cos(ang) * 24, 4, Math.sin(ang) * 24);
+          b.vel.set(0, 0, 0);
+          b.hp = b.maxHp;
+          b.hpFill.scale.x = 1;
+          b.mesh.visible = true;
+        });
+      }
+    }
+
+    function enterArena() {
+      window.focus();
+      AudioFX.init();
+      document.getElementById('startOverlay').classList.add('hidden');
+      const gameCanvas = document.getElementById('gameCanvas');
+      if (gameCanvas && gameCanvas.requestPointerLock) {
+        try {
+          const p = gameCanvas.requestPointerLock();
+          if (p && p.catch) p.catch(() => {});
+        } catch (err) {}
+      }
+    }
+
+    function getSanitizedStandaloneHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('script[data-bard-client-injected="true"]').forEach(sc => sc.remove());
+      clone.querySelectorAll('style').forEach(st => {
+        if (!st.textContent.includes('ut-hud-box')) st.remove();
+      });
+      const startOv = clone.querySelector('#startOverlay');
+      if (startOv) startOv.classList.remove('hidden');
+      ['#helpModal', '#shareModal', '#venmoModal', '#victoryOverlay'].forEach(sel => {
+        const el = clone.querySelector(sel);
+        if (el) el.classList.add('hidden');
+      });
+      const clonedCanvas = clone.querySelector('#gameCanvas');
+      if (clonedCanvas) {
+        clonedCanvas.removeAttribute('width');
+        clonedCanvas.removeAttribute('height');
+        clonedCanvas.removeAttribute('style');
+        clonedCanvas.removeAttribute('data-engine');
+      }
+      return '<!DOCTYPE html>\n' + clone.outerHTML;
+    }
+
+    function renderVenmoQrCard() {
+      const container = document.getElementById('venmoQrContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M');
+        qr.addData('https://venmo.com/u/CouponDancer');
+        qr.make();
+        const svgTag = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+        container.innerHTML = svgTag;
+        const svgEl = container.querySelector('svg');
+        if (svgEl) {
+          svgEl.style.width = '168px';
+          svgEl.style.height = '168px';
+          svgEl.style.display = 'block';
+        }
+      }
+    }
+
+    document.getElementById('mapBtn-kitchen').addEventListener('click', () => selectArenaMap('kitchen'));
+    document.getElementById('mapBtn-chess').addEventListener('click', () => selectArenaMap('chess'));
+    document.getElementById('mapBtn-disco').addEventListener('click', () => selectArenaMap('disco'));
+    document.getElementById('mapBtn-neon').addEventListener('click', () => selectArenaMap('neon'));
+    document.getElementById('mapBtn-underwater').addEventListener('click', () => selectArenaMap('underwater'));
+    document.getElementById('mapBtn-pinball').addEventListener('click', () => selectArenaMap('pinball'));
+    document.getElementById('btnTrackNext').addEventListener('click', () => AudioFX.nextTrack());
+    document.getElementById('btnMusicToggle').addEventListener('click', () => AudioFX.toggleBgm());
+    document.getElementById('inputPlayerName').addEventListener('input', (e) => applyPlayerName(e.target.value));
+    document.getElementById('btnGoogleSignIn').addEventListener('click', handleGoogleSignIn);
+    document.getElementById('btnCreatePublicLobby').addEventListener('click', () => joinOrCreateLobby('public'));
+    document.getElementById('btnCreatePrivateLobby').addEventListener('click', () => joinOrCreateLobby('private'));
+    document.getElementById('btnJoinRoomCode').addEventListener('click', () => {
+      const code = document.getElementById('inputRoomCode').value;
+      if (code.trim().length >= 3) joinOrCreateLobby('private', code);
+    });
+    document.getElementById('btnEnterArena').addEventListener('click', enterArena);
+    document.getElementById('btnPlayNextMatch').addEventListener('click', () => location.reload());
+
+    document.getElementById('btnDownloadHtml').addEventListener('click', () => {
+      const cleanHtml = getSanitizedStandaloneHtml();
+      const blob = new Blob([cleanHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'DiscoFPS_6Worlds_Dance.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      document.getElementById('downloadFeedback').textContent = '✓ Downloaded clean DiscoFPS_6Worlds_Dance.html!';
+    });
+
+    document.getElementById('btnStartHelp').addEventListener('click', () => {
+      document.getElementById('helpModal').classList.remove('hidden');
+    });
+    document.getElementById('btnHudHelp').addEventListener('click', () => {
+      if (document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
+      document.getElementById('helpModal').classList.remove('hidden');
+    });
+    document.getElementById('btnHelpClose').addEventListener('click', () => {
+      document.getElementById('helpModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnSendToFriends').addEventListener('click', () => {
+      document.getElementById('shareModal').classList.remove('hidden');
+    });
+    document.getElementById('btnShareClose').addEventListener('click', () => {
+      document.getElementById('shareModal').classList.add('hidden');
+    });
+    document.getElementById('btnCopyShareLink').addEventListener('click', () => {
+      const temp = document.createElement('textarea');
+      temp.value = document.getElementById('shareLinkInput').value;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      document.getElementById('shareCopyFeedback').textContent = '✓ Copied playable link to clipboard!';
+    });
+
+    document.getElementById('btnSupportDev').addEventListener('click', () => {
+      renderVenmoQrCard();
+      document.getElementById('venmoModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCloseVenmo').addEventListener('click', () => {
+      document.getElementById('venmoModal').classList.add('hidden');
+    });
+    document.getElementById('btnCopyVenmo').addEventListener('click', () => {
+      const temp = document.createElement('textarea');
+      temp.value = '@CouponDancer';
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      document.getElementById('venmoCopyStatus').textContent = '✓ Copied @CouponDancer to clipboard!';
+    });
+
+    renderCharacterSelectCards();
+    initMultiplayerBackend();
+
+    /**
+     * ========================================================================
+     * 3. THREE.JS SCENE, CEL-SHADING RAMP & PROCEDURAL TEXTURES
+     * ========================================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xfff3d6);
+    scene.fog = new THREE.FogExp2(0xfff3d6, 0.0055);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 450);
+    scene.add(camera);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function createToonRamp() {
+      const data = new Uint8Array([95, 155, 215, 255]);
+      const tex = new THREE.DataTexture(data, 4, 1, THREE.RedFormat);
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+    const TOON_RAMP = createToonRamp();
+
+    function createProceduralCanvasTexture(type, repeatX = 1, repeatY = 1) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      if (type === 'linoleum') {
+        const cols = ['#f59e0b', '#84a98c', '#fffbeb', '#ea580c'];
+        const tile = 64;
+        for (let y = 0; y < 256; y += tile) {
+          for (let x = 0; x < 256; x += tile) {
+            ctx.fillStyle = cols[((x / tile) + (y / tile)) % cols.length];
+            ctx.fillRect(x, y, tile, tile);
+            ctx.strokeStyle = 'rgba(120, 53, 15, 0.18)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x + 1.5, y + 1.5, tile - 3, tile - 3);
+          }
+        }
+      } else if (type === 'chess') {
+        const tile = 64;
+        for (let y = 0; y < 256; y += tile) {
+          for (let x = 0; x < 256; x += tile) {
+            ctx.fillStyle = ((x / tile + y / tile) % 2 === 0) ? '#f8fafc' : '#0f172a';
+            ctx.fillRect(x, y, tile, tile);
+          }
+        }
+      } else if (type === 'disco') {
+        const cols = ['#ec4899', '#8b5cf6', '#06b6d4', '#facc15'];
+        const tile = 64;
+        for (let y = 0; y < 256; y += tile) {
+          for (let x = 0; x < 256; x += tile) {
+            ctx.fillStyle = cols[((x / tile) * 2 + (y / tile)) % cols.length];
+            ctx.fillRect(x, y, tile, tile);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, tile, tile);
+          }
+        }
+      } else if (type === 'wallpaper') {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(0, 0, 256, 256);
+        const petals = ['#fb923c', '#facc15', '#84cc16'];
+        for (let py = 42; py < 256; py += 84) {
+          for (let px = 42; px < 256; px += 84) {
+            ctx.fillStyle = petals[(px + py) % petals.length];
+            for (let a = 0; a < 6; a++) {
+              const ang = (a / 6) * Math.PI * 2;
+              ctx.beginPath();
+              ctx.arc(px + Math.cos(ang) * 14, py + Math.sin(ang) * 14, 9, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#78350f';
+            ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      return tex;
+    }
+
+    const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0xd97706, 1.35);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    sunLight.position.set(28, 52, 24);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const warmFill = new THREE.PointLight(0xfbbf24, 1.4, 120);
+    warmFill.position.set(0, 26, 0);
+    scene.add(warmFill);
+
+    /**
+     * ========================================================================
+     * 4. MULTI-ARENA WORLD BUILDER (3 SELECTABLE MAPS + SOLID COLLIDERS)
+     * ========================================================================
+     */
+    const PLATFORMS = [];
+    const JUMP_PADS = [];
+    const PICKUPS = [];
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    let discoTurntable = null;
+
+    function addSolidBox(x, y, z, w, h, d, color, tex = null, emissive = 0x000000) {
+      const mat = new THREE.MeshToonMaterial({
+        color,
+        map: tex,
+        gradientMap: TOON_RAMP,
+        emissive,
+        emissiveIntensity: emissive ? 0.35 : 0
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      worldGroup.add(mesh);
+
+      PLATFORMS.push({
+        minX: x - w / 2, maxX: x + w / 2,
+        minY: y - h / 2, maxY: y + h / 2,
+        minZ: z - d / 2, maxZ: z + d / 2
+      });
+      return mesh;
+    }
+
+    function addJumpPad(x, y, z, boostY = 26, boostForward = 10) {
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.6, 0.45, 24),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+      );
+      pad.position.set(x, y, z);
+      worldGroup.add(pad);
+      JUMP_PADS.push({ pos: new THREE.Vector3(x, y, z), boostY, boostForward, mesh: pad });
+    }
+
+    function addPickup(x, y, z, type) {
+      const isShield = type === 'shield';
+      const mesh = new THREE.Mesh(
+        isShield ? new THREE.OctahedronGeometry(1.1, 0) : new THREE.BoxGeometry(1.4, 1.4, 1.4),
+        new THREE.MeshBasicMaterial({ color: isShield ? 0xfbbf24 : 0x34d399 })
+      );
+      mesh.position.set(x, y, z);
+      worldGroup.add(mesh);
+      PICKUPS.push({ pos: new THREE.Vector3(x, y, z), type, mesh, cooldown: 0 });
+    }
+
+    function buildArenaGeometry(arenaId) {
+      currentArenaId = arenaId;
+      PLATFORMS.length = 0;
+      JUMP_PADS.length = 0;
+      PICKUPS.length = 0;
+      discoTurntable = null;
+
+      while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+      }
+
+      if (arenaId === 'kitchen') {
+        scene.background = new THREE.Color(0xfff3d6);
+        scene.fog = new THREE.FogExp2(0xfff3d6, 0.0052);
+        document.getElementById('hudArenaLabel').textContent = '1970s RETRO KITCHEN';
+
+        addSolidBox(0, -1, 0, 96, 2, 96, 0xffffff, createProceduralCanvasTexture('linoleum', 10, 10));
+
+        const wallTex = createProceduralCanvasTexture('wallpaper', 12, 3);
+        addSolidBox(0, 14, -48, 96, 28, 2, 0xffffff, wallTex);
+        addSolidBox(-48, 14, 0, 2, 28, 96, 0xffffff, wallTex);
+        addSolidBox(48, 14, 0, 2, 28, 96, 0xffffff, wallTex);
+
+        addSolidBox(0, 2.2, 0, 16, 4.4, 9, 0xf97316);
+        addSolidBox(0, 4.6, 0, 17.2, 0.5, 10.2, 0xfffbeb);
+        [[-6, -7.2], [6, -7.2], [-6, 7.2], [6, 7.2]].forEach(([sx, sz]) => {
+          addSolidBox(sx, 1.5, sz, 2.4, 3.0, 2.4, 0xfacc15);
+        });
+
+        addSolidBox(-30, 8, -32, 11, 16, 9, 0x65a30d);
+        addPickup(-30, 17.5, -32, 'shield');
+
+        addSolidBox(28, 3, -34, 14, 6, 8, 0xeab308);
+        addSolidBox(28, 15, -34, 14, 4, 8, 0xd97706);
+
+        addSolidBox(34, 2.5, 4, 8, 5, 18, 0x78350f);
+        addSolidBox(34, 6.2, 4, 4.5, 2.6, 6.5, 0xcbd5e1);
+        addSolidBox(34, 8.2, 2.5, 0.7, 2.8, 3.2, 0xd97706);
+        addSolidBox(34, 8.2, 5.5, 0.7, 2.8, 3.2, 0xd97706);
+
+        addSolidBox(-32, 2.2, 10, 10, 4.4, 7, 0xfef08a);
+        addSolidBox(-32, 2.4, 2, 10, 4.8, 3.5, 0xea580c);
+        addSolidBox(-32, 2.4, 18, 10, 4.8, 3.5, 0xea580c);
+        addSolidBox(-30, 5.3, 10, 2.2, 2.2, 2.2, 0xfacc15);
+
+        addSolidBox(-46.5, 11, -6, 1.4, 4.5, 3.5, 0xdc2626);
+
+      } else if (arenaId === 'chess') {
+        scene.background = new THREE.Color(0x0b1120);
+        scene.fog = new THREE.FogExp2(0x0b1120, 0.006);
+        document.getElementById('hudArenaLabel').textContent = 'CHESS SKY-CITADEL';
+
+        addSolidBox(0, -1, 0, 92, 2, 92, 0xffffff, createProceduralCanvasTexture('chess', 8, 8));
+
+        const lava = new THREE.Mesh(
+          new THREE.PlaneGeometry(360, 360),
+          new THREE.MeshBasicMaterial({ color: 0xea580c })
+        );
+        lava.rotation.x = -Math.PI / 2;
+        lava.position.y = -18;
+        worldGroup.add(lava);
+
+        [[-32, -32], [32, -32], [-32, 32], [32, 32]].forEach(([tx, tz]) => {
+          addSolidBox(tx, 6, tz, 12, 12, 12, 0x1e293b, null, 0x0284c7);
+          addPickup(tx, 13.5, tz, 'shield');
+        });
+        addSolidBox(0, 11.5, -32, 52, 1.2, 6, 0x38bdf8, null, 0x0284c7);
+        addSolidBox(0, 11.5, 32, 52, 1.2, 6, 0x38bdf8, null, 0x0284c7);
+
+        [[-14, -12], [14, -12], [-14, 12], [14, 12], [0, 0]].forEach(([cx, cz], i) => {
+          addSolidBox(cx, 2.8, cz, 5.5, 5.6, 5.5, i % 2 === 0 ? 0xf8fafc : 0x334155);
+        });
+
+      } else if (arenaId === 'disco') {
+        scene.background = new THREE.Color(0x1e1035);
+        scene.fog = new THREE.FogExp2(0x1e1035, 0.0055);
+        document.getElementById('hudArenaLabel').textContent = 'COSMIC DISCO RINK';
+
+        addSolidBox(0, -1, 0, 94, 2, 94, 0xffffff, createProceduralCanvasTexture('disco', 10, 10));
+
+        addSolidBox(0, 1.5, 0, 22, 3, 22, 0x311042, null, 0xa855f7);
+        discoTurntable = new THREE.Mesh(
+          new THREE.CylinderGeometry(9.5, 9.5, 0.4, 36),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.85, roughness: 0.2 })
+        );
+        discoTurntable.position.set(0, 3.2, 0);
+        worldGroup.add(discoTurntable);
+
+        for (let step = 0; step < 4; step++) {
+          const yH = (step + 1) * 2.2;
+          const zOff = 26 + step * 4.5;
+          addSolidBox(0, yH / 2, -zOff, 44, yH, 4.6, 0xf472b6, null, 0xdb2777);
+          addSolidBox(0, yH / 2, zOff, 44, yH, 4.6, 0x38bdf8, null, 0x0284c7);
+        }
+
+        const discoBall = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(4.2, 2),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.1, flatShading: true })
+        );
+        discoBall.position.set(0, 26, 0);
+        worldGroup.add(discoBall);
+        addPickup(0, 5.2, 0, 'shield');
+      } else if (arenaId === 'neon') {
+        scene.background = new THREE.Color(0x0a0a1a);
+        scene.fog = new THREE.FogExp2(0x0a0a1a, 0.008);
+        document.getElementById('hudArenaLabel').textContent = 'NEON CYBER ALLEY';
+
+        addSolidBox(0, -1, 0, 100, 2, 40, 0x111827, createProceduralCanvasTexture('disco', 8, 4));
+
+        // Side walls with neon
+        addSolidBox(-50, 12, 0, 2, 24, 40, 0x1f2937, null, 0xec4899);
+        addSolidBox(50, 12, 0, 2, 24, 40, 0x1f2937, null, 0x06b6d4);
+
+        // Floating neon signs as platforms
+        addSolidBox(-20, 6, -10, 12, 1, 4, 0xec4899, null, 0xec4899);
+        addSolidBox(20, 8, 8, 10, 1, 4, 0x06b6d4, null, 0x06b6d4);
+        addSolidBox(0, 12, 0, 8, 1, 8, 0xfacc15, null, 0xfacc15);
+        addPickup(0, 14, 0, 'shield');
+
+        // Laser barriers (visual)
+        const laserMat = new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.4 });
+        for (let lz = -15; lz <= 15; lz += 10) {
+          const laser = new THREE.Mesh(new THREE.BoxGeometry(100, 0.2, 0.2), laserMat);
+          laser.position.set(0, 3 + Math.sin(lz) * 2, lz);
+          worldGroup.add(laser);
+        }
+      } else if (arenaId === 'underwater') {
+        scene.background = new THREE.Color(0x0c4a6e);
+        scene.fog = new THREE.FogExp2(0x0c4a6e, 0.007);
+        document.getElementById('hudArenaLabel').textContent = 'BUBBLE DISCO ATLANTIS';
+
+        addSolidBox(0, -1, 0, 96, 2, 96, 0x164e63, createProceduralCanvasTexture('linoleum', 6, 6));
+
+        // Coral platforms
+        addSolidBox(-25, 4, -20, 8, 8, 8, 0x0891b2, null, 0x22d3ee);
+        addSolidBox(25, 6, 15, 7, 6, 7, 0x0e7490, null, 0x67e8f9);
+        addSolidBox(0, 8, 0, 12, 2, 12, 0x155e75, null, 0x06b6d4);
+        addPickup(0, 10.5, 0, 'shield');
+
+        // Rising bubble platforms (simple static for now, could animate later)
+        for (let b = 0; b < 6; b++) {
+          const bx = (Math.random() - 0.5) * 60;
+          const bz = (Math.random() - 0.5) * 60;
+          const by = 3 + b * 2.5;
+          addSolidBox(bx, by, bz, 5, 1, 5, 0x38bdf8, null, 0x38bdf8);
+        }
+      } else if (arenaId === 'pinball') {
+        scene.background = new THREE.Color(0x1c1917);
+        scene.fog = new THREE.FogExp2(0x1c1917, 0.004);
+        document.getElementById('hudArenaLabel').textContent = 'GIANT PINBALL GROOVE';
+
+        addSolidBox(0, -1, 0, 80, 2, 120, 0x44403c, createProceduralCanvasTexture('chess', 5, 8));
+
+        // Bumpers
+        [[-15, -20], [15, -20], [0, 0], [-20, 20], [20, 20]].forEach(([bx, bz]) => {
+          addSolidBox(bx, 3, bz, 6, 6, 6, 0xf59e0b, null, 0xfacc15);
+        });
+
+        // Ramps
+        addSolidBox(0, 4, -40, 20, 1, 30, 0x78716c);
+        addSolidBox(0, 8, 30, 16, 1, 20, 0x78716c);
+        addPickup(0, 10, 30, 'shield');
+
+        // Flipper areas
+        addSolidBox(-25, 2, 40, 12, 1, 4, 0xef4444, null, 0xef4444);
+        addSolidBox(25, 2, 40, 12, 1, 4, 0xef4444, null, 0xef4444);
+      }
+
+      [[-36, -36], [36, -36], [-36, 36], [36, 36]].forEach(([jx, jz]) => {
+        addJumpPad(jx, 0.25, jz, 26, 10);
+      });
+      [[-18, 0], [18, 0], [0, -20], [0, 20]].forEach(([hx, hz]) => {
+        addPickup(hx, 1.4, hz, 'health');
+      });
+      // Extra groove speed pickups
+      [[10, 10], [-10, -10], [15, -15]].forEach(([sx, sz]) => {
+        addPickup(sx, 1.8, sz, 'speed');
+      });
+    }
+
+    function buildSkyKleinBottle() {
+      const uSegs = 64, vSegs = 32;
+      const positions = [];
+      const indices = [];
+      const r = 2.4;
+
+      for (let i = 0; i <= uSegs; i++) {
+        const u = (i / uSegs) * Math.PI * 2;
+        for (let j = 0; j <= vSegs; j++) {
+          const v = (j / vSegs) * Math.PI * 2;
+          const halfU = u * 0.5;
+          const factor = r + Math.cos(halfU) * Math.sin(v) - Math.sin(halfU) * Math.sin(2 * v);
+          const x = factor * Math.cos(u);
+          const z = factor * Math.sin(u);
+          const y = Math.sin(halfU) * Math.sin(v) + Math.cos(halfU) * Math.sin(2 * v);
+          positions.push(x * 1.9, y * 1.9, z * 1.9);
+        }
+      }
+
+      for (let i = 0; i < uSegs; i++) {
+        for (let j = 0; j < vSegs; j++) {
+          const a = i * (vSegs + 1) + j;
+          const b = (i + 1) * (vSegs + 1) + j;
+          const c = (i + 1) * (vSegs + 1) + (j + 1);
+          const d = i * (vSegs + 1) + (j + 1);
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const group = new THREE.Group();
+      const glassMesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshPhysicalMaterial({
+          color: 0x38bdf8,
+          emissive: 0xa855f7,
+          emissiveIntensity: 0.35,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide
+        })
+      );
+      const wireMesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true, transparent: true, opacity: 0.45 })
+      );
+      group.add(glassMesh, wireMesh);
+      group.position.set(0, 36, -34);
+      scene.add(group);
+      return group;
+    }
+    const skyKleinBottle = buildSkyKleinBottle();
+
+    const SKY_BIRDS = [];
+    for (let i = 0; i < 18; i++) {
+      const bird = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 1.1, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf59e0b : 0x38bdf8 })
+      );
+      body.rotation.x = Math.PI / 2;
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.38), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      wingL.position.x = -0.55;
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.38), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      wingR.position.x = 0.55;
+      bird.add(body, wingL, wingR);
+      scene.add(bird);
+      SKY_BIRDS.push({
+        group: bird,
+        wingL,
+        wingR,
+        radius: 18 + (i % 5) * 6,
+        altitude: 22 + (i % 4) * 3.5,
+        speed: 0.32 + (i % 4) * 0.08,
+        phase: (i / 18) * Math.PI * 2
+      });
+    }
+
+    const riftGroup = new THREE.Group();
+    const riftRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.28, 16, 48),
+      new THREE.MeshBasicMaterial({ color: 0x34d399 })
+    );
+    const riftCore = new THREE.Mesh(
+      new THREE.CircleGeometry(2.4, 32),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+    );
+    riftGroup.add(riftRing, riftCore);
+    riftGroup.position.set(0, 8.6, 0);
+    riftGroup.visible = false;
+    scene.add(riftGroup);
+
+    /**
+     * ========================================================================
+     * 5. FIRST-PERSON VIEWMODEL WEAPON + GROOVE-BLADE MELEE ARC
+     * ========================================================================
+     */
+    const gunGroup = new THREE.Group();
+    const gunBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.22, 0.72),
+      new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: TOON_RAMP })
+    );
+    const gunBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.05, 0.55, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    );
+    gunBarrel.rotation.x = Math.PI / 2;
+    gunBarrel.position.set(0, 0.05, -0.45);
+    gunGroup.add(gunBody, gunBarrel);
+    gunGroup.position.set(0.32, -0.28, -0.55);
+    camera.add(gunGroup);
+
+    const meleeArcMesh = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.85, 24, 1, -Math.PI * 0.4, Math.PI * 0.8),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+    );
+    meleeArcMesh.rotation.x = Math.PI / 2;
+    meleeArcMesh.position.set(0, -0.2, -1.6);
+    camera.add(meleeArcMesh);
+
+    /**
+     * ========================================================================
+     * 6. CARTOON HUMAN CHALLENGERS
+     * ========================================================================
+     */
+    function createCartoonFaceTexture(skinHex, hairHex, hasGlasses) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = skinHex;
+      ctx.fillRect(0, 0, 64, 64);
+
+      ctx.fillStyle = hairHex;
+      ctx.fillRect(0, 0, 64, 14);
+
+      if (hasGlasses) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(10, 22, 18, 10);
+        ctx.fillRect(36, 22, 18, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(12, 24, 6, 4);
+        ctx.fillRect(38, 24, 6, 4);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(14, 22, 12, 10);
+        ctx.fillRect(38, 22, 12, 10);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(18, 24, 6, 6);
+        ctx.fillRect(42, 24, 6, 6);
+      }
+
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(20, 44, 24, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(22, 44, 20, 3);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      return tex;
+    }
+
+    const BOT_ROSTER = [
+      { name: 'Darius "Sub-Bass"', shirt: 0xf97316, pants: 0x1e293b, skin: '#5c3317', hair: '#090d16', hairStyle: 'afro', glasses: true },
+      { name: 'Lyra Spinwell', shirt: 0x38bdf8, pants: 0x312e81, skin: '#e8b89a', hair: '#0284c7', hairStyle: 'ponytail', glasses: false },
+      { name: 'Vivienne Luxe', shirt: 0xe11d48, pants: 0xfef08a, skin: '#8d5524', hair: '#090d16', hairStyle: 'afro', glasses: true },
+      { name: 'DJ Garrus', shirt: 0x64748b, pants: 0x0f172a, skin: '#94a3b8', hair: '#f59e0b', hairStyle: 'cap', glasses: true },
+      { name: 'Disco Warden Vane', shirt: 0x84cc16, pants: 0x78350f, skin: '#d99b72', hair: '#451a03', hairStyle: 'cap', glasses: false }
+    ];
+
+    const BOTS = [];
+
+    function createCartoonHumanBot(cfg, idx) {
+      const root = new THREE.Group();
+      const shirtMat = new THREE.MeshToonMaterial({ color: cfg.shirt, gradientMap: TOON_RAMP });
+      const pantsMat = new THREE.MeshToonMaterial({ color: cfg.pants, gradientMap: TOON_RAMP });
+      const skinMat = new THREE.MeshToonMaterial({ color: cfg.skin, gradientMap: TOON_RAMP });
+      const hairMat = new THREE.MeshToonMaterial({ color: cfg.hair, gradientMap: TOON_RAMP });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.65), shirtMat);
+      torso.position.y = 1.85;
+      root.add(torso);
+
+      const chain = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      chain.position.set(0, 2.25, 0.35);
+      root.add(chain);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 2.95;
+      const faceTex = createCartoonFaceTexture(cfg.skin, cfg.hair, cfg.glasses);
+      const headMats = [skinMat, skinMat, hairMat, skinMat, new THREE.MeshBasicMaterial({ map: faceTex }), hairMat];
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), headMats);
+      headGroup.add(head);
+
+      if (cfg.hairStyle === 'afro') {
+        const afro = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 1), hairMat);
+        afro.position.set(0, 0.25, -0.08);
+        headGroup.add(afro);
+      } else if (cfg.hairStyle === 'cap') {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.5, 0.25, 12), hairMat);
+        cap.position.y = 0.45;
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 0.45), hairMat);
+        brim.position.set(0, 0.36, 0.45);
+        headGroup.add(cap, brim);
+      }
+      root.add(headGroup);
+
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.2, 8), pantsMat);
+      legL.position.set(-0.32, 0.6, 0);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.2, 8), pantsMat);
+      legR.position.set(0.32, 0.6, 0);
+      root.add(legL, legR);
+
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.32), shirtMat);
+      armL.position.set(-0.78, 1.85, 0);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.32), shirtMat);
+      armR.position.set(0.78, 1.95, 0.25);
+      armR.rotation.x = -Math.PI * 0.38;
+      root.add(armL, armR);
+
+      const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.18), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
+      hpBg.position.y = 3.85;
+      const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.12), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide }));
+      hpFill.position.set(0, 3.85, 0.01);
+      root.add(hpBg, hpFill);
+
+      const angle = (idx / BOT_ROSTER.length) * Math.PI * 2;
+      root.position.set(Math.cos(angle) * 24, 1, Math.sin(angle) * 24);
+      scene.add(root);
+
+      const botObj = {
+        name: cfg.name,
+        mesh: root,
+        legL,
+        legR,
+        armL,
+        headGroup,
+        hpFill,
+        vel: new THREE.Vector3(),
+        hp: 100,
+        maxHp: 100,
+        onGround: false,
+        fireCooldown: 1.2 + idx * 0.4,
+        strafeDir: idx % 2 === 0 ? 1 : -1,
+        respawnTimer: 0
+      };
+      BOTS.push(botObj);
+      return botObj;
+    }
+
+    BOT_ROSTER.forEach((cfg, i) => createCartoonHumanBot(cfg, i));
+
+    /**
+     * ========================================================================
+     * 7. PLAYER STATE, LIGHT-UP DANCE FLOOR FINALE & COLLISION ENGINE
+     * ========================================================================
+     */
+    const PLAYER = {
+      pos: new THREE.Vector3(0, 4, 24),
+      vel: new THREE.Vector3(),
+      yaw: 0,
+      pitch: 0,
+      onGround: false,
+      jumpsLeft: 2,
+      dashCooldown: 0,
+      meleeCooldown: 0,
+      gunRecoil: 0,
+      meleeSwing: 0,
+      hp: 100,
+      shield: 50,
+      weapon: 0,
+      frags: 0,
+      streak: 0,
+      maxStreak: 0,
+      riftOpen: false,
+      inDanceFinale: false,
+      speedBoost: 0
+    };
+
+    const danceFinaleGroup = new THREE.Group();
+    danceFinaleGroup.visible = false;
+    scene.add(danceFinaleGroup);
+    const DANCE_TILES = [];
+    const DANCE_CAST = [];
+
+    function buildDanceFloorFinale() {
+      const tileColors = [0xf472b6, 0x38bdf8, 0xfacc15, 0x34d399, 0xa855f7, 0xfb923c];
+      const gridSize = 8;
+      const tileSize = 3.2;
+      const offset = ((gridSize - 1) * tileSize) / 2;
+
+      for (let gx = 0; gx < gridSize; gx++) {
+        for (let gz = 0; gz < gridSize; gz++) {
+          const mat = new THREE.MeshBasicMaterial({ color: tileColors[(gx + gz) % tileColors.length] });
+          const tile = new THREE.Mesh(new THREE.BoxGeometry(tileSize - 0.14, 0.35, tileSize - 0.14), mat);
+          tile.position.set(gx * tileSize - offset, 60, gz * tileSize - offset);
+          danceFinaleGroup.add(tile);
+          DANCE_TILES.push({ mesh: tile, mat, gx, gz, phase: (gx * 0.7 + gz * 0.9) });
+        }
+      }
+
+      const finaleBall = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.6, 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.1, flatShading: true })
+      );
+      finaleBall.position.set(0, 72.5, 0);
+      danceFinaleGroup.add(finaleBall);
+      danceFinaleGroup.userData.discoBall = finaleBall;
+    }
+
+    function rebuildDanceFloorCast() {
+      while (DANCE_CAST.length > 0) {
+        const old = DANCE_CAST.pop();
+        danceFinaleGroup.remove(old.rig.mesh);
+      }
+
+      const chosenModel = PLAYABLE_MODELS.find(m => m.id === NET.selectedModelId) || PLAYABLE_MODELS[0];
+      const playerDancerCfg = {
+        ...chosenModel,
+        name: NET.displayName
+      };
+      const allDancers = [playerDancerCfg, ...BOT_ROSTER];
+      allDancers.forEach((cfg, idx) => {
+        const dancer = createCartoonHumanBot(cfg, idx + 10);
+        BOTS.pop();
+        scene.remove(dancer.mesh);
+        dancer.hpFill.parent.children[dancer.hpFill.parent.children.length - 2].visible = false;
+        dancer.hpFill.visible = false;
+
+        const angle = (idx / allDancers.length) * Math.PI * 2;
+        const radius = idx === 0 ? 0 : 6.2;
+        dancer.mesh.position.set(Math.sin(angle) * radius, 60.2, Math.cos(angle) * radius);
+        dancer.mesh.lookAt(0, 60.2, 8);
+        danceFinaleGroup.add(dancer.mesh);
+        DANCE_CAST.push({ rig: dancer, idx, baseX: dancer.mesh.position.x, baseZ: dancer.mesh.position.z });
+      });
+    }
+    buildDanceFloorFinale();
+    rebuildDanceFloorCast();
+
+    function triggerDanceFloorVictory() {
+      if (PLAYER.inDanceFinale) return;
+      PLAYER.inDanceFinale = true;
+      gunGroup.visible = false;
+      document.getElementById('crosshair').classList.add('hidden');
+      if (document.exitPointerLock) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+
+      danceFinaleGroup.visible = true;
+      AudioFX.shockCombo();
+      announce('DISCO VICTORY, BESTIE!', 'WELCOME TO THE LIGHT-UP DANCE FLOOR!', 'Oh honey, you made it! Hit the light-up dance floor, darling!');
+
+      const arenaNames = {
+        kitchen: '1970s RETRO KITCHEN',
+        chess: 'CHESS SKY-CITADEL',
+        disco: 'COSMIC DISCO RINK',
+        neon: 'NEON CYBER ALLEY',
+        underwater: 'BUBBLE DISCO ATLANTIS',
+        pinball: 'GIANT PINBALL GROOVE'
+      };
+      document.getElementById('scoreboardMeta').textContent =
+        `ARENA: ${arenaNames[currentArenaId] || 'SURREAL ARENA'} // MAX STREAK: ${PLAYER.maxStreak}`;
+
+      const rows = [
+        {
+          name: `★ ${NET.displayName} (YOU)`,
+          frags: PLAYER.frags,
+          streak: PLAYER.maxStreak,
+          score: PLAYER.frags * 250 + PLAYER.maxStreak * 150 + Math.round(PLAYER.hp + PLAYER.shield) * 5,
+          isPlayer: true
+        },
+        ...BOTS.map((b, i) => {
+          const botFrags = Math.max(1, Math.min(12, 11 - i * 2 + (PLAYER.frags % 3)));
+          const botStreak = Math.max(1, Math.min(5, 4 - (i % 3)));
+          return {
+            name: b.name,
+            frags: botFrags,
+            streak: botStreak,
+            score: botFrags * 200 + botStreak * 100,
+            isPlayer: false
+          };
+        })
+      ].sort((a, b) => b.score - a.score);
+
+      document.getElementById('scoreboardBody').innerHTML = rows.map((r, idx) => `
+        <tr class="${r.isPlayer ? 'bg-amber-500/20 text-amber-200 font-bold' : 'text-slate-200'}">
+          <td class="py-2 px-2 font-orbitron">#${idx + 1}</td>
+          <td class="py-2 px-2">${r.name}</td>
+          <td class="py-2 px-2 text-center font-orbitron">${r.frags}</td>
+          <td class="py-2 px-2 text-center font-orbitron">${r.streak}x</td>
+          <td class="py-2 px-2 text-right font-orbitron text-emerald-300">${r.score.toLocaleString()}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('victoryOverlay').classList.remove('hidden');
+    }
+
+    function resolvePlatformCollision(pos, vel, height = 3.2, radius = 0.85) {
+      let onGround = false;
+
+      for (const p of PLATFORMS) {
+        const withinX = pos.x + radius > p.minX && pos.x - radius < p.maxX;
+        const withinZ = pos.z + radius > p.minZ && pos.z - radius < p.maxZ;
+        if (!withinX || !withinZ) continue;
+
+        const feetY = pos.y - height;
+        const headY = pos.y + 0.4;
+
+        if (vel.y <= 0 && feetY <= p.maxY && feetY >= p.maxY - 1.35) {
+          pos.y = p.maxY + height;
+          vel.y = 0;
+          onGround = true;
+          continue;
+        }
+
+        if (vel.y > 0 && headY >= p.minY && feetY < p.minY) {
+          pos.y = p.minY - 0.4;
+          vel.y = 0;
+          continue;
+        }
+
+        if (feetY < p.maxY - 0.35 && headY > p.minY + 0.2) {
+          const penLeft = (pos.x + radius) - p.minX;
+          const penRight = p.maxX - (pos.x - radius);
+          const penFront = (pos.z + radius) - p.minZ;
+          const penBack = p.maxZ - (pos.z - radius);
+          const minPen = Math.min(penLeft, penRight, penFront, penBack);
+
+          if (minPen === penLeft) { pos.x = p.minX - radius; vel.x = 0; }
+          else if (minPen === penRight) { pos.x = p.maxX + radius; vel.x = 0; }
+          else if (minPen === penFront) { pos.z = p.minZ - radius; vel.z = 0; }
+          else if (minPen === penBack) { pos.z = p.maxZ + radius; vel.z = 0; }
+        }
+      }
+
+      pos.x = Math.max(-44, Math.min(44, pos.x));
+      pos.z = Math.max(-44, Math.min(44, pos.z));
+      if (pos.y < -25) {
+        pos.set(0, 6, 24);
+        vel.set(0, 0, 0);
+      }
+      return onGround;
+    }
+
+    /**
+     * ========================================================================
+     * 8. WEAPONS, PROJECTILES, SHOCK COMBOS & MELEE SLASH
+     * ========================================================================
+     */
+    const PROJECTILES = [];
+    const EXPLOSIONS = [];
+
+    function selectWeapon(idx) {
+      PLAYER.weapon = idx;
+      [0, 1, 2].forEach(i => {
+        const btn = document.getElementById(`weap${i}`);
+        if (!btn) return;
+        if (i === idx) {
+          btn.className = 'px-3 py-2 rounded-lg border border-amber-400 bg-amber-500/25 text-left transition';
+        } else {
+          btn.className = 'px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/80 text-left transition';
+        }
+      });
+    }
+    window.selectWeapon = selectWeapon;
+
+    document.getElementById('weap0').addEventListener('click', () => selectWeapon(0));
+    document.getElementById('weap1').addEventListener('click', () => selectWeapon(1));
+    document.getElementById('weap2').addEventListener('click', () => selectWeapon(2));
+
+    function spawnExplosion(pos, color = 0x38bdf8, maxRadius = 6.5) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.6, 16, 16),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, wireframe: true })
+      );
+      mesh.position.copy(pos);
+      scene.add(mesh);
+      EXPLOSIONS.push({ mesh, scale: 1, maxScale: maxRadius * 1.6, alpha: 0.9 });
+    }
+
+    function spawnBeam(start, end, color = 0x38bdf8) {
+      const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+      scene.add(line);
+      setTimeout(() => scene.remove(line), 95);
+    }
+
+    function damageBot(bot, amount, weaponLabel) {
+      if (bot.hp <= 0) return;
+      bot.hp = Math.max(0, bot.hp - amount);
+      bot.hpFill.scale.x = Math.max(0.001, bot.hp / bot.maxHp);
+
+      if (bot.hp <= 0) {
+        bot.mesh.visible = false;
+        bot.respawnTimer = 3.5;
+        PLAYER.frags++;
+        PLAYER.streak++;
+        PLAYER.maxStreak = Math.max(PLAYER.maxStreak, PLAYER.streak);
+        document.getElementById('hudFrags').textContent = PLAYER.frags;
+        document.getElementById('hudStreak').textContent = PLAYER.streak;
+        addKillfeed(`★ ${NET.displayName} fragged ${bot.name} [${weaponLabel}]`);
+
+        if (PLAYER.frags === 1) {
+          announce('FIRST BLOOD, DARLING!', 'OH HONEY, THAT OUTFIT WAS A CRIME!', 'Oh honey, first blood! Simply fabulous, darling!');
+        } else if (PLAYER.streak === 2) {
+          announce('DOUBLE KILL, BESTIE!', 'WORK THAT RUNWAY!', 'Double kill, bestie! Work that runway!');
+        } else if (PLAYER.streak === 3) {
+          announce('MULTI-KILL, GORGEOUS!', 'SO CHIC, SO DEADLY!', 'Multi-kill, gorgeous! So chic, so deadly!');
+        } else if (PLAYER.streak === 5) {
+          announce('M-M-M-MONSTER KILL, HONEY!', 'STOP IT, YOU ARE SPOILING ME!', 'M-m-m-monster kill, honey! Stop it, you are spoiling me!');
+        } else if (PLAYER.streak >= 7) {
+          announce('G-G-G-GODLIKE, QUEEN!', 'SLAY THE HOUSE DOWN BOOTS!', 'G-g-g-godlike, queen! Slay the house down boots, Commander Richard!');
+        }
+
+        if (PLAYER.frags >= 15 && !PLAYER.riftOpen) {
+          PLAYER.riftOpen = true;
+          riftGroup.visible = true;
+          document.getElementById('hudObjective').textContent = '✨ ESCAPE RIFT OPEN AT CENTER STAGE — STEP INSIDE!';
+          announce('ESCAPE RIFT OPEN!', 'STEP INTO THE CENTER PORTAL!', 'The Escape Rift is open, sweetheart! Step into the spotlight!');
+        }
+      }
+    }
+
+    function firePrimary() {
+      AudioFX.init();
+      PLAYER.gunRecoil = 0.16;
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(PLAYER.pitch, PLAYER.yaw, 0, 'YXZ'));
+      const muzzle = PLAYER.pos.clone().addScaledVector(forward, 1.1);
+
+      if (PLAYER.weapon === 0) {
+        AudioFX.shockBeam();
+        const endPt = muzzle.clone().addScaledVector(forward, 85);
+        spawnBeam(muzzle, endPt, 0x38bdf8);
+
+        for (let i = PROJECTILES.length - 1; i >= 0; i--) {
+          const pr = PROJECTILES[i];
+          if (pr.type === 'shockOrb') {
+            const toOrb = pr.mesh.position.clone().sub(muzzle);
+            const proj = toOrb.dot(forward);
+            if (proj > 0 && proj < 85) {
+              const perp = toOrb.sub(forward.clone().multiplyScalar(proj)).length();
+              if (perp < 1.8) {
+                AudioFX.shockCombo();
+                spawnExplosion(pr.mesh.position, 0x00e5ff, 12);
+                BOTS.forEach(b => {
+                  if (b.hp > 0 && b.mesh.position.distanceTo(pr.mesh.position) < 13) {
+                    damageBot(b, 125, 'SHOCK COMBO!');
+                  }
+                });
+                scene.remove(pr.mesh);
+                PROJECTILES.splice(i, 1);
+                return;
+              }
+            }
+          }
+        }
+
+        BOTS.forEach(b => {
+          if (b.hp <= 0) return;
+          const targetCenter = b.mesh.position.clone().add(new THREE.Vector3(0, 2, 0));
+          const toBot = targetCenter.sub(muzzle);
+          const proj = toBot.dot(forward);
+          if (proj > 0 && proj < 85) {
+            const perp = toBot.sub(forward.clone().multiplyScalar(proj)).length();
+            if (perp < 1.35) damageBot(b, 48, 'SHOCK BEAM');
+          }
+        });
+
+      } else if (PLAYER.weapon === 1) {
+        AudioFX.flak();
+        for (let i = 0; i < 8; i++) {
+          const spread = forward.clone().add(new THREE.Vector3(
+            (Math.random() - 0.5) * 0.22,
+            (Math.random() - 0.5) * 0.22,
+            (Math.random() - 0.5) * 0.22
+          )).normalize();
+          const mesh = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshBasicMaterial({ color: 0xf97316 })
+          );
+          mesh.position.copy(muzzle);
+          scene.add(mesh);
+          PROJECTILES.push({
+            type: 'flak',
+            owner: 'player',
+            mesh,
+            vel: spread.multiplyScalar(42),
+            life: 1.6,
+            dmg: 22
+          });
+        }
+
+      } else if (PLAYER.weapon === 2) {
+        AudioFX.redeemer();
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+        );
+        mesh.position.copy(muzzle);
+        scene.add(mesh);
+        PROJECTILES.push({
+          type: 'redeemer',
+          owner: 'player',
+          mesh,
+          vel: forward.clone().multiplyScalar(32),
+          life: 3.5,
+          dmg: 130
+        });
+      }
+    }
+
+    function fireSecondary() {
+      AudioFX.init();
+      AudioFX.shockOrb();
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(PLAYER.pitch, PLAYER.yaw, 0, 'YXZ'));
+      const muzzle = PLAYER.pos.clone().addScaledVector(forward, 1.3);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true })
+      );
+      mesh.position.copy(muzzle);
+      scene.add(mesh);
+      PROJECTILES.push({
+        type: 'shockOrb',
+        owner: 'player',
+        mesh,
+        vel: forward.clone().multiplyScalar(14),
+        life: 4.5,
+        dmg: 55
+      });
+    }
+
+    function performMeleeSlash() {
+      if (PLAYER.meleeCooldown > 0) return;
+      AudioFX.init();
+      AudioFX.meleeSlash();
+      PLAYER.meleeCooldown = 0.55;
+      PLAYER.meleeSwing = 1.0;
+      meleeArcMesh.material.opacity = 0.92;
+
+      const forward = new THREE.Vector3(-Math.sin(PLAYER.yaw), 0, -Math.cos(PLAYER.yaw));
+      PLAYER.vel.addScaledVector(forward, 11);
+
+      BOTS.forEach(b => {
+        if (b.hp <= 0) return;
+        const toBot = b.mesh.position.clone().sub(PLAYER.pos);
+        const dist = toBot.length();
+        if (dist < 5.5 && toBot.normalize().dot(forward) > 0.25) {
+          b.vel.addScaledVector(forward, 22);
+          b.vel.y = 10;
+          damageBot(b, 85, 'GROOVE-BLADE');
+        }
+      });
+
+      for (let i = PROJECTILES.length - 1; i >= 0; i--) {
+        const pr = PROJECTILES[i];
+        if (pr.type === 'shockOrb' && pr.mesh.position.distanceTo(PLAYER.pos) < 6.0) {
+          AudioFX.shockCombo();
+          spawnExplosion(pr.mesh.position, 0x34d399, 11);
+          BOTS.forEach(b => {
+            if (b.hp > 0 && b.mesh.position.distanceTo(pr.mesh.position) < 12) {
+              damageBot(b, 120, 'BLADE SHOCK COMBO!');
+            }
+          });
+          scene.remove(pr.mesh);
+          PROJECTILES.splice(i, 1);
+        }
+      }
+    }
+    window.performMeleeSlash = performMeleeSlash;
+    document.getElementById('weapMelee').addEventListener('click', performMeleeSlash);
+
+    /**
+     * ========================================================================
+     * 9. CONTROLS (KEYBOARD / MOUSE + XBOX GAMEPAD API)
+     * ========================================================================
+     */
+    const KEYS = {};
+    let isPointerLocked = false;
+    let isDraggingMouse = false;
+
+    document.addEventListener('pointerlockchange', () => {
+      isPointerLocked = document.pointerLockElement === canvas;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const overlay = document.getElementById('startOverlay');
+      if (!overlay.classList.contains('hidden')) return;
+      isDraggingMouse = true;
+      if (!isPointerLocked && canvas.requestPointerLock) {
+        try {
+          const p = canvas.requestPointerLock();
+          if (p && p.catch) p.catch(() => {});
+        } catch (err) {}
+      }
+      if (e.button === 0) firePrimary();
+      if (e.button === 2) fireSecondary();
+    });
+
+    window.addEventListener('mouseup', () => { isDraggingMouse = false; });
+    window.addEventListener('contextmenu', e => e.preventDefault());
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPointerLocked && !isDraggingMouse) return;
+      PLAYER.yaw -= e.movementX * 0.0024;
+      PLAYER.pitch = Math.max(-1.42, Math.min(1.42, PLAYER.pitch - e.movementY * 0.0024));
+    });
+
+    window.addEventListener('wheel', (e) => {
+      selectWeapon((PLAYER.weapon + (e.deltaY > 0 ? 1 : 2)) % 3);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && (document.activeElement.id === 'inputPlayerName' || document.activeElement.id === 'inputRoomCode')) return;
+      KEYS[e.code] = true;
+      if (e.code === 'Digit1') selectWeapon(0);
+      if (e.code === 'Digit2') selectWeapon(1);
+      if (e.code === 'Digit3') selectWeapon(2);
+      if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'KeyV') performMeleeSlash();
+      if (e.code === 'KeyM') AudioFX.nextTrack();
+      if (e.code === 'KeyH') {
+        const hm = document.getElementById('helpModal');
+        if (hm.classList.contains('hidden')) {
+          if (document.exitPointerLock) { try { document.exitPointerLock(); } catch (err) {} }
+          hm.classList.remove('hidden');
+        } else {
+          hm.classList.add('hidden');
+        }
+      }
+      if (e.code === 'Space' && PLAYER.jumpsLeft > 0) {
+        PLAYER.vel.y = 14.5;
+        PLAYER.jumpsLeft--;
+        PLAYER.onGround = false;
+      }
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && PLAYER.dashCooldown <= 0) {
+        const dashDir = new THREE.Vector3(-Math.sin(PLAYER.yaw), 0, -Math.cos(PLAYER.yaw));
+        PLAYER.vel.addScaledVector(dashDir, 24);
+        PLAYER.dashCooldown = 1.4;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => { KEYS[e.code] = false; });
+
+    const PAD_PREV = { a: false, b: false, x: false, y: false, rt: false, lt: false, start: false };
+    let activeGamepadIndex = null;
+
+    window.addEventListener('gamepadconnected', (e) => {
+      activeGamepadIndex = e.gamepad.index;
+      const statusEl = document.getElementById('gamepadHudStatus');
+      if (statusEl) statusEl.textContent = `🎮 XBOX PAD: ${e.gamepad.id.slice(0, 22).toUpperCase()}`;
+    });
+
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (activeGamepadIndex === e.gamepad.index) activeGamepadIndex = null;
+      const statusEl = document.getElementById('gamepadHudStatus');
+      if (statusEl) statusEl.textContent = '🎮 XBOX PAD: DISCONNECTED';
+    });
+
+    function getActiveXboxGamepad() {
+      if (!navigator.getGamepads) return null;
+      const pads = navigator.getGamepads();
+      if (!pads) return null;
+      if (activeGamepadIndex !== null && pads[activeGamepadIndex] && pads[activeGamepadIndex].connected) {
+        return pads[activeGamepadIndex];
+      }
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) {
+          activeGamepadIndex = i;
+          return pads[i];
+        }
+      }
+      return null;
+    }
+
+    function pollXboxGamepad(dt) {
+      const pad = getActiveXboxGamepad();
+      const statusEl = document.getElementById('gamepadHudStatus');
+      if (!pad) return null;
+
+      if (statusEl) statusEl.textContent = `🎮 XBOX PAD: ${pad.id.slice(0, 22).toUpperCase()}`;
+
+      const deadzone = (v) => (Math.abs(v) < 0.16 ? 0 : v);
+      const lx = deadzone(pad.axes[0] || 0);
+      const ly = deadzone(pad.axes[1] || 0);
+      const rx = deadzone(pad.axes[2] || 0);
+      const ry = deadzone(pad.axes[3] || 0);
+
+      const btnA = !!pad.buttons[0]?.pressed;
+      const btnB = !!pad.buttons[1]?.pressed;
+      const btnX = !!pad.buttons[2]?.pressed;
+      const btnY = !!pad.buttons[3]?.pressed;
+      const btnLB = !!pad.buttons[4]?.pressed;
+      const btnRB = !!pad.buttons[5]?.pressed;
+      const ltVal = pad.buttons[6]?.value || 0;
+      const rtVal = pad.buttons[7]?.value || 0;
+      const btnStart = !!pad.buttons[9]?.pressed;
+
+      const overlay = document.getElementById('startOverlay');
+      if (!overlay.classList.contains('hidden')) {
+        if ((btnA && !PAD_PREV.a) || (btnStart && !PAD_PREV.start)) {
+          enterArena();
+        }
+        PAD_PREV.a = btnA;
+        PAD_PREV.start = btnStart;
+        return null;
+      }
+
+      PLAYER.yaw -= rx * 2.5 * dt;
+      PLAYER.pitch = Math.max(-1.42, Math.min(1.42, PLAYER.pitch - ry * 2.0 * dt));
+
+      if (btnA && !PAD_PREV.a && PLAYER.jumpsLeft > 0) {
+        PLAYER.vel.y = 14.5;
+        PLAYER.jumpsLeft--;
+        PLAYER.onGround = false;
+      }
+      if ((btnB || btnLB) && !PAD_PREV.b && PLAYER.dashCooldown <= 0) {
+        const dashDir = new THREE.Vector3(-Math.sin(PLAYER.yaw), 0, -Math.cos(PLAYER.yaw));
+        PLAYER.vel.addScaledVector(dashDir, 24);
+        PLAYER.dashCooldown = 1.4;
+      }
+      if (btnX && !PAD_PREV.x) performMeleeSlash();
+      if ((btnY || btnRB) && !PAD_PREV.y) selectWeapon((PLAYER.weapon + 1) % 3);
+      if (rtVal > 0.45 && !PAD_PREV.rt) firePrimary();
+      if (ltVal > 0.45 && !PAD_PREV.lt) fireSecondary();
+
+      PAD_PREV.a = btnA;
+      PAD_PREV.b = btnB || btnLB;
+      PAD_PREV.x = btnX;
+      PAD_PREV.y = btnY || btnRB;
+      PAD_PREV.rt = rtVal > 0.45;
+      PAD_PREV.lt = ltVal > 0.45;
+      PAD_PREV.start = btnStart;
+
+      return { lx, ly };
+    }
+
+    buildArenaGeometry('kitchen');
+
+    /**
+     * ========================================================================
+     * 10. MAIN 60FPS GAME & RENDER LOOP
+     * ========================================================================
+     */
+    let lastTime = performance.now();
+    let fpsFrames = 0;
+    let fpsLastTick = lastTime;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      skyKleinBottle.rotation.y += dt * 0.45;
+      skyKleinBottle.rotation.x = Math.sin(now * 0.0006) * 0.25;
+      if (discoTurntable) discoTurntable.rotation.y += dt * 0.9;
+      if (riftGroup.visible) riftRing.rotation.z += dt * 2.2;
+
+      SKY_BIRDS.forEach(b => {
+        const a = now * 0.001 * b.speed + b.phase;
+        b.group.position.set(Math.cos(a) * b.radius, b.altitude + Math.sin(a * 2) * 1.4, Math.sin(a) * b.radius);
+        b.group.rotation.y = -a;
+        const flap = Math.sin(now * 0.012 + b.phase) * 0.55;
+        b.wingL.rotation.z = flap;
+        b.wingR.rotation.z = -flap;
+      });
+
+      const padStick = pollXboxGamepad(dt);
+      const overlayOpen = !document.getElementById('startOverlay').classList.contains('hidden');
+
+      if (PLAYER.inDanceFinale) {
+        const palette = [0xf472b6, 0x38bdf8, 0xfacc15, 0x34d399, 0xa855f7, 0xfb923c];
+        const beatIndex = Math.floor(now * 0.004);
+        DANCE_TILES.forEach(tile => {
+          const colorIdx = (tile.gx + tile.gz + beatIndex) % palette.length;
+          tile.mat.color.setHex(palette[colorIdx]);
+          tile.mesh.position.y = 60 + Math.sin(now * 0.008 + tile.phase) * 0.08;
+        });
+
+        if (danceFinaleGroup.userData.discoBall) {
+          danceFinaleGroup.userData.discoBall.rotation.y += dt * 1.6;
+        }
+
+        DANCE_CAST.forEach(entry => {
+          const { rig, idx, baseX, baseZ } = entry;
+          const tDance = now * 0.009 + idx * 1.1;
+          rig.mesh.position.x = baseX + Math.sin(tDance * 0.7) * 0.65;
+          rig.mesh.position.z = baseZ + Math.cos(tDance * 0.7) * 0.65;
+          rig.mesh.position.y = 60.2 + Math.abs(Math.sin(tDance * 1.4)) * 0.55;
+          rig.mesh.rotation.y = Math.sin(tDance * 0.8) * 0.75;
+          rig.legL.rotation.x = Math.sin(tDance * 1.4) * 0.65;
+          rig.legR.rotation.x = -Math.sin(tDance * 1.4) * 0.65;
+          rig.armL.rotation.x = -0.8 + Math.cos(tDance * 1.4) * 0.7;
+          rig.headGroup.rotation.z = Math.sin(tDance) * 0.22;
+        });
+
+        const camAng = now * 0.00055;
+        camera.position.set(Math.sin(camAng) * 14.5, 65.5, Math.cos(camAng) * 14.5);
+        camera.lookAt(0, 61.8, 0);
+
+      } else if (!overlayOpen) {
+        const forward = new THREE.Vector3(-Math.sin(PLAYER.yaw), 0, -Math.cos(PLAYER.yaw));
+        const right = new THREE.Vector3(Math.cos(PLAYER.yaw), 0, -Math.sin(PLAYER.yaw));
+
+        let moveForward = (KEYS['KeyW'] || KEYS['ArrowUp'] ? 1 : 0) - (KEYS['KeyS'] || KEYS['ArrowDown'] ? 1 : 0);
+        let moveRight = (KEYS['KeyD'] || KEYS['ArrowRight'] ? 1 : 0) - (KEYS['KeyA'] || KEYS['ArrowLeft'] ? 1 : 0);
+        if (padStick) {
+          moveForward -= padStick.ly;
+          moveRight += padStick.lx;
+        }
+
+        const wishDir = new THREE.Vector3()
+          .addScaledVector(forward, moveForward)
+          .addScaledVector(right, moveRight);
+        if (wishDir.lengthSq() > 0.001) wishDir.normalize();
+
+        if (PLAYER.speedBoost > 0) PLAYER.speedBoost = Math.max(0, PLAYER.speedBoost - dt);
+        const moveSpeed = 16.5 + (PLAYER.speedBoost > 0 ? 8 : 0);
+        PLAYER.vel.x = THREE.MathUtils.lerp(PLAYER.vel.x, wishDir.x * moveSpeed, dt * 10);
+        PLAYER.vel.z = THREE.MathUtils.lerp(PLAYER.vel.z, wishDir.z * moveSpeed, dt * 10);
+        PLAYER.vel.y -= 32 * dt;
+
+        PLAYER.pos.addScaledVector(PLAYER.vel, dt);
+        PLAYER.onGround = resolvePlatformCollision(PLAYER.pos, PLAYER.vel, 3.2, 0.85);
+        if (PLAYER.onGround) PLAYER.jumpsLeft = 2;
+
+        JUMP_PADS.forEach(jp => {
+          if (PLAYER.pos.distanceTo(jp.pos) < 3.4) {
+            PLAYER.vel.y = jp.boostY;
+            PLAYER.vel.addScaledVector(forward, jp.boostForward);
+            PLAYER.onGround = false;
+            PLAYER.jumpsLeft = 1;
+            AudioFX.jumpPad();
+          }
+        });
+
+        PICKUPS.forEach(pk => {
+          pk.mesh.rotation.y += dt * 2.4;
+          if (pk.cooldown > 0) {
+            pk.cooldown -= dt;
+            pk.mesh.visible = pk.cooldown <= 0;
+            return;
+          }
+          if (PLAYER.pos.distanceTo(pk.pos) < 2.6) {
+            AudioFX.pickup();
+            pk.cooldown = 10;
+            pk.mesh.visible = false;
+            if (pk.type === 'shield') {
+              PLAYER.shield = Math.min(100, PLAYER.shield + 50);
+              document.getElementById('hudShield').textContent = Math.round(PLAYER.shield);
+            } else if (pk.type === 'speed') {
+              PLAYER.speedBoost = 8;
+              announce('GROOVE BOOST!', 'SPEED SURGE ACTIVATED!', 'Groove boost, darling! Feel that rhythm!');
+            } else {
+              PLAYER.hp = Math.min(100, PLAYER.hp + 35);
+              document.getElementById('hudHealth').textContent = Math.round(PLAYER.hp);
+            }
+          }
+        });
+
+        if (PLAYER.riftOpen && PLAYER.pos.distanceTo(riftGroup.position) < 3.4) {
+          triggerDanceFloorVictory();
+        }
+
+        if (PLAYER.dashCooldown > 0) {
+          PLAYER.dashCooldown = Math.max(0, PLAYER.dashCooldown - dt);
+          document.getElementById('hudDash').textContent = PLAYER.dashCooldown > 0 ? `${PLAYER.dashCooldown.toFixed(1)}s` : 'READY';
+        }
+        if (PLAYER.meleeCooldown > 0) PLAYER.meleeCooldown = Math.max(0, PLAYER.meleeCooldown - dt);
+        if (PLAYER.gunRecoil > 0) PLAYER.gunRecoil = Math.max(0, PLAYER.gunRecoil - dt * 1.4);
+        if (PLAYER.meleeSwing > 0) {
+          PLAYER.meleeSwing = Math.max(0, PLAYER.meleeSwing - dt * 3.5);
+          meleeArcMesh.material.opacity = PLAYER.meleeSwing * 0.9;
+          meleeArcMesh.rotation.z = (1 - PLAYER.meleeSwing) * Math.PI * 0.8;
+        }
+
+        gunGroup.position.z = -0.55 + PLAYER.gunRecoil;
+        camera.position.copy(PLAYER.pos);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = PLAYER.yaw;
+        camera.rotation.x = PLAYER.pitch;
+
+        NET.remotePlayers.forEach((rem) => {
+          const prevPos = rem.rig.mesh.position.clone();
+          rem.rig.mesh.position.lerp(rem.targetPos, Math.min(1, dt * 14));
+          const moveDelta = rem.rig.mesh.position.distanceTo(prevPos);
+          rem.rig.mesh.rotation.y = rem.targetYaw + Math.PI;
+          const stride = moveDelta > 0.01 ? Math.sin(now * 0.014) * 0.55 : 0;
+          rem.rig.legL.rotation.x = stride;
+          rem.rig.legR.rotation.x = -stride;
+          rem.rig.armL.rotation.x = -stride * 0.7;
+        });
+
+        BOTS.forEach((b, idx) => {
+          if (b.hp <= 0) {
+            b.respawnTimer -= dt;
+            if (b.respawnTimer <= 0) {
+              b.hp = b.maxHp;
+              b.hpFill.scale.x = 1;
+              b.mesh.visible = true;
+              const ang = Math.random() * Math.PI * 2;
+              b.mesh.position.set(Math.cos(ang) * 28, 6, Math.sin(ang) * 28);
+            }
+            return;
+          }
+
+          const toPlayer = PLAYER.pos.clone().sub(b.mesh.position);
+          const dist = toPlayer.length();
+          toPlayer.y = 0;
+          if (toPlayer.lengthSq() > 0.01) toPlayer.normalize();
+
+          const strafe = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).multiplyScalar(b.strafeDir);
+          const desiredSpeed = dist > 16 ? 8.5 : 4.5;
+          b.vel.x = THREE.MathUtils.lerp(b.vel.x, (toPlayer.x * (dist > 14 ? 0.7 : -0.2) + strafe.x * 0.8) * desiredSpeed, dt * 5);
+          b.vel.z = THREE.MathUtils.lerp(b.vel.z, (toPlayer.z * (dist > 14 ? 0.7 : -0.2) + strafe.z * 0.8) * desiredSpeed, dt * 5);
+          b.vel.y -= 32 * dt;
+
+          b.mesh.position.addScaledVector(b.vel, dt);
+          const botFeetPos = b.mesh.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+          b.onGround = resolvePlatformCollision(botFeetPos, b.vel, 2.2, 0.75);
+          b.mesh.position.set(botFeetPos.x, botFeetPos.y - 2.2, botFeetPos.z);
+
+          if (b.onGround && Math.random() < dt * 0.65) {
+            b.vel.y = 13.5;
+            b.strafeDir *= -1;
+          }
+
+          b.mesh.lookAt(PLAYER.pos.x, b.mesh.position.y, PLAYER.pos.z);
+          const walkCycle = Math.sin(now * 0.01 + idx) * 0.45;
+          b.legL.rotation.x = walkCycle;
+          b.legR.rotation.x = -walkCycle;
+          b.armL.rotation.x = -walkCycle * 0.7;
+          b.headGroup.rotation.z = Math.sin(now * 0.008 + idx) * 0.12;
+
+          b.fireCooldown -= dt;
+          if (b.fireCooldown <= 0 && dist < 48) {
+            b.fireCooldown = 1.6 + Math.random() * 1.1;
+            const aimDir = PLAYER.pos.clone().sub(b.mesh.position.clone().add(new THREE.Vector3(0, 2, 0))).normalize();
+            const bolt = new THREE.Mesh(
+              new THREE.SphereGeometry(0.22, 8, 8),
+              new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+            );
+            bolt.position.copy(b.mesh.position).add(new THREE.Vector3(0, 2, 0));
+            scene.add(bolt);
+            PROJECTILES.push({
+              type: 'enemyBolt',
+              owner: 'bot',
+              mesh: bolt,
+              vel: aimDir.multiplyScalar(24),
+              life: 2.8,
+              dmg: 12
+            });
+          }
+        });
+
+        for (let i = PROJECTILES.length - 1; i >= 0; i--) {
+          const pr = PROJECTILES[i];
+          pr.life -= dt;
+          if (pr.type === 'flak') pr.vel.y -= 18 * dt;
+          pr.mesh.position.addScaledVector(pr.vel, dt);
+
+          if (pr.type === 'flak' && pr.mesh.position.y < 0.2) {
+            pr.mesh.position.y = 0.2;
+            pr.vel.y = Math.abs(pr.vel.y) * 0.72;
+          }
+
+          let hit = false;
+          if (pr.owner === 'player') {
+            BOTS.forEach(b => {
+              if (b.hp > 0 && pr.mesh.position.distanceTo(b.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0))) < 1.6) {
+                hit = true;
+                if (pr.type === 'redeemer') {
+                  spawnExplosion(pr.mesh.position, 0xf43f5e, 10);
+                  BOTS.forEach(other => {
+                    if (other.hp > 0 && other.mesh.position.distanceTo(pr.mesh.position) < 11) {
+                      damageBot(other, pr.dmg, 'GROOVE REDEEMER');
+                    }
+                  });
+                } else {
+                  damageBot(b, pr.dmg, pr.type.toUpperCase());
+                }
+              }
+            });
+          } else if (pr.owner === 'bot') {
+            if (pr.mesh.position.distanceTo(PLAYER.pos) < 1.45) {
+              hit = true;
+              const flash = document.getElementById('screenFlash');
+              flash.classList.remove('damage-flash');
+              void flash.offsetWidth;
+              flash.classList.add('damage-flash');
+
+              if (PLAYER.shield > 0) {
+                const abs = Math.min(PLAYER.shield, pr.dmg);
+                PLAYER.shield -= abs;
+                PLAYER.hp = Math.max(0, PLAYER.hp - (pr.dmg - abs));
+              } else {
+                PLAYER.hp = Math.max(0, PLAYER.hp - pr.dmg);
+              }
+              if (PLAYER.hp <= 0) {
+                PLAYER.hp = 100;
+                PLAYER.shield = 50;
+                PLAYER.streak = 0;
+                PLAYER.pos.set(0, 6, 26);
+                document.getElementById('hudStreak').textContent = '0';
+                addKillfeed(`⚠️ ${NET.displayName} respawned at the South Pad!`);
+              }
+              document.getElementById('hudHealth').textContent = Math.round(PLAYER.hp);
+              document.getElementById('hudShield').textContent = Math.round(PLAYER.shield);
+            }
+          }
+
+          if (hit || pr.life <= 0) {
+            scene.remove(pr.mesh);
+            PROJECTILES.splice(i, 1);
+          }
+        }
+
+        for (let i = EXPLOSIONS.length - 1; i >= 0; i--) {
+          const ex = EXPLOSIONS[i];
+          ex.scale += dt * 24;
+          ex.alpha -= dt * 1.4;
+          ex.mesh.scale.setScalar(ex.scale);
+          ex.mesh.material.opacity = Math.max(0, ex.alpha);
+          if (ex.alpha <= 0) {
+            scene.remove(ex.mesh);
+            EXPLOSIONS.splice(i, 1);
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+
+      fpsFrames++;
+      if (now - fpsLastTick >= 450) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastTick));
+        const tris = renderer.info.render.triangles.toLocaleString();
+        const polyEl = document.getElementById('hudPolyCount');
+        if (polyEl) polyEl.textContent = `${tris} TRIS // ${fps} FPS`;
+        fpsFrames = 0;
+        fpsLastTick = now;
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+
+</body></html>
